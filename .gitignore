@@ -37,3 +37,4 @@ competitor_analysis.md
 feature_gap_analysis.md
 walkthrough.md
 task.md
+.pytest_cache/
