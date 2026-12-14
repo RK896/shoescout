@@ -38,3 +38,4 @@ feature_gap_analysis.md
 walkthrough.md
 task.md
 .pytest_cache/
+!.env.example

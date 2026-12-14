@@ -2,7 +2,7 @@ name: ping render application
 
 on:
   schedule:
-    - cron: '*/15 11-23,0-5 * * *'
+    - cron: '*/14 * * * *'
   workflow_dispatch:
 
 jobs:
@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: ping render
-        run: curl -s https://shoescout.onrender.com > /dev/null
+        run: curl -sf --max-time 90 https://shoescout.onrender.com/health > /dev/null

@@ -25,47 +25,42 @@
 
 ## Environment Variables
 
-### Local / Backend (`.env` in `backend/`)
+Production: frontend at **https://runningshoedeals.fyi** (GitHub Pages), API at **https://shoescout.onrender.com** (Render).
+
+### Backend (Render env, or `backend/.env` locally)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `MONGO_URI` | Yes | MongoDB connection string (e.g. Atlas). |
-| `HUGGINGFACE_API_KEY` or `HF_TOKEN` | No | Hugging Face token for summarization (higher rate limits). Without it, summarization falls back to a simple extractive method. |
+| `MONGO_URI` | Yes | MongoDB Atlas connection string. |
+| `ADMIN_KEY` | Yes | Long random string (`openssl rand -hex 32`); sent as `X-Admin-Key` to admin endpoints. Admin endpoints are locked when unset. |
+| `COHERE_API_KEY` | Yes | Embeddings for semantic search, chat retrieval and similar shoes. |
+| `ANTHROPIC_API_KEY` | Yes | Chatbot, review summaries, pros/cons. |
+| `CORS_ORIGINS` | No | Comma-separated allowed origins. Default: `https://runningshoedeals.fyi,https://www.runningshoedeals.fyi,http://localhost:5173`. |
+| `SITE_URL` | No | Public frontend URL used in emails. Default `https://runningshoedeals.fyi`. |
+| `API_URL` | No | Public backend URL used for email unsubscribe links. Default `https://shoescout.onrender.com`. |
+| `SMTP_USER` / `SMTP_PASSWORD` | For alerts | Gmail address + app password for price-alert emails. |
+| `SENTRY_DSN` | No | Error reporting. Sample rates via `SENTRY_TRACES_SAMPLE_RATE` / `SENTRY_PROFILES_SAMPLE_RATE` (default 0.1). |
+| `HF_TOKEN` | No | Hugging Face fallback for summaries when Anthropic is unavailable. |
 
-### Frontend (production build)
+**Render build command:** `pip install -r requirements.txt` (Root Directory `backend`).
+**Start command:** `gunicorn main:app --workers 1 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`
+
+### Frontend (build time)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `VITE_API_URL` | Yes (prod) | Backend API URL (e.g. `https://shoescout.onrender.com`). Set when building for production so the frontend calls the right API. |
+| `VITE_API_URL` | Yes (prod) | Backend API URL, e.g. `https://shoescout.onrender.com`. |
 
-### Render (backend, 512MB free tier)
+### GitHub Actions secrets
 
-- **MONGO_URI** — Required.
-- **DISABLE_EMBEDDINGS** — Set to `1` to avoid loading Sentence Transformers (prevents out-of-memory). The app then uses **Hugging Face Inference API** to encode search queries only; shoe embeddings must already be in MongoDB (pre-compute locally or in CI).
-- **HUGGINGFACE_API_KEY** (or **HF_TOKEN**) — **Required for semantic search** when `DISABLE_EMBEDDINGS=1` (used for query encoding). Also used for review summarization. Without it, search returns 503 when embeddings are disabled.
-
-**Build command (avoid 2.5GB+ PyTorch/CUDA download):**  
-Use the lean requirements file so Render doesn’t install `sentence-transformers` (and thus PyTorch/CUDA). In Render → Service → Build & Deploy → Build Command, set:
-- If **Root Directory** is `backend`:  
-  `pip install -r requirements-render.txt`
-- If root is the repo:  
-  `cd backend && pip install -r requirements-render.txt`  
-Then keep your usual Start Command (e.g. `uvicorn main:app --host 0.0.0.0`).
-
-### GitHub
-
-- **Secrets used by workflows**
-  - **MONGO_URI** — Used by the scraping workflow to write to MongoDB.
-  - **GH_TOKEN** — Used by the deploy workflow to push to `gh-pages`.
-  - **VITE_API_URL** — Set when building the frontend (e.g. `https://shoescout.onrender.com`) so the deployed site calls your Render backend. Add as a repo secret and use it in the deploy workflow build step.
-- **Optional:** **HUGGINGFACE_API_KEY** — If you add Reddit scraping to the automation, set this so summaries use the Hugging Face API in CI.
+`MONGO_URI`, `ANTHROPIC_API_KEY`, `COHERE_API_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, `VITE_API_URL`. The deploy workflow uses the built-in `GITHUB_TOKEN`; no PAT needed.
 
 ## Setup (local)
 
 1. **Backend**
    ```bash
    cd backend
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt   # includes pytest
    cp .env.example .env   # add MONGO_URI (and optional HF token)
    uvicorn main:app --reload
    ```

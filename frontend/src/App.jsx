@@ -3,15 +3,23 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-// Chart color palette for retailer lines
+// Chart palette — matches the neo-brutalist tokens in App.css (:root)
 const CHART_COLORS = [
-  "#f97316", // orange (primary)
-  "#2563eb", // blue
-  "#16a34a", // green
-  "#8b5cf6", // violet
-  "#0891b2", // cyan
-  "#dc2626", // red
+  "#bef264", // --lime
+  "#00f5ff", // --cyan
+  "#f72585", // --magenta
+  "#ff6b35", // --orange
+  "#c77dff", // light purple
+  "#f5f5f5", // --white-soft
 ];
+
+const CHART_THEME = {
+  plotBg: "#151515", // --black-soft
+  grid: "rgba(255, 255, 255, 0.08)",
+  axisLabel: "rgba(255, 255, 255, 0.55)",
+  crosshair: "#ffffff",
+  dotStroke: "#0a0a0a", // --black
+};
 
 // Popular shoes to suggest when no results found
 const POPULAR_SHOES = [
@@ -209,7 +217,7 @@ function PriceHistoryChart({ shoeModel }) {
     fetch(`${API_BASE_URL}/shoes/${encodeURIComponent(shoeModel)}/price-history`)
       .then((res) => res.json())
       .then((data) => {
-        setHistory(data.price_history || []);
+        setHistory(Array.isArray(data.history) ? data.history : []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -377,12 +385,12 @@ function PriceHistoryChart({ shoeModel }) {
 
             {/* Chart border/background */}
             <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH}
-              fill="#fafafe" rx="4" />
+              fill={CHART_THEME.plotBg} rx="4" />
 
             {/* Horizontal grid lines */}
             {gridYs.map((g, i) => (
               <line key={i} x1={PAD.left} y1={g.y} x2={PAD.left + plotW} y2={g.y}
-                stroke="#e2e8f0" strokeWidth="1" />
+                stroke={CHART_THEME.grid} strokeWidth="1" />
             ))}
 
             {/* Area fill (single series only) */}
@@ -409,7 +417,7 @@ function PriceHistoryChart({ shoeModel }) {
                 <circle key={`${i}-${j}`}
                   cx={toX(p.date)} cy={toY(p.price)}
                   r="3" fill={CHART_COLORS[i % CHART_COLORS.length]}
-                  stroke="white" strokeWidth="1.5"
+                  stroke={CHART_THEME.dotStroke} strokeWidth="1.5"
                 />
               ))
             )}
@@ -417,7 +425,7 @@ function PriceHistoryChart({ shoeModel }) {
             {/* Y axis labels */}
             {yLabels.filter((_, i) => i % 2 === 0 || yLabels.length <= 4).map((l, i) => (
               <text key={i} x={PAD.left - 6} y={l.y + 4}
-                textAnchor="end" fontSize="9" fill="#64748b">
+                textAnchor="end" fontSize="9" fill={CHART_THEME.axisLabel}>
                 ${Math.round(l.price)}
               </text>
             ))}
@@ -426,7 +434,7 @@ function PriceHistoryChart({ shoeModel }) {
             {xLabels.map((l, i) => (
               <text key={i} x={l.x} y={H - 4}
                 textAnchor={i === 0 ? "start" : i === xLabels.length - 1 ? "end" : "middle"}
-                fontSize="8.5" fill="#94a3b8">
+                fontSize="8.5" fill={CHART_THEME.axisLabel}>
                 {l.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
               </text>
             ))}
@@ -437,14 +445,14 @@ function PriceHistoryChart({ shoeModel }) {
                 <line
                   x1={tooltip.x} y1={PAD.top}
                   x2={tooltip.x} y2={PAD.top + plotH}
-                  stroke="#1e293b" strokeWidth="1"
+                  stroke={CHART_THEME.crosshair} strokeWidth="1"
                   strokeDasharray="3,2" opacity="0.45"
                 />
                 {tooltip.entries.map((entry, i) => (
                   <circle key={i}
                     cx={tooltip.x} cy={toY(entry.price)}
                     r="4.5" fill={entry.color}
-                    stroke="white" strokeWidth="2"
+                    stroke={CHART_THEME.dotStroke} strokeWidth="2"
                   />
                 ))}
               </>

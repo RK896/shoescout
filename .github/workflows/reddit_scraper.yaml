@@ -6,9 +6,18 @@ on:
     - cron: '0 0 * * 0'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: reddit_scraper
+  cancel-in-progress: false
+
 jobs:
   reddit:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       MONGO_URI: ${{ secrets.MONGO_URI }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -16,10 +25,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Python setup
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
@@ -32,3 +41,12 @@ jobs:
         working-directory: ./backend
         run: |
           python3 scraper/reddit_scraper.py
+
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "${{ github.workflow }} failed ($(date -u +%Y-%m-%d))" \
+            --body "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
