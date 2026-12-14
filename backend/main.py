@@ -1,8 +1,9 @@
 from pymongo import MongoClient, ASCENDING, DESCENDING
 from pymongo.server_api import ServerApi
-from fastapi import FastAPI, Query, HTTPException, Header, Request
+from fastapi import FastAPI, Query, HTTPException, Header, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
 from bson import ObjectId
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -11,6 +12,7 @@ from scraper import nike, newbalance
 from scraper import runningwarehouse_api as runningwarehouse
 import os
 import re
+import secrets
 import logging
 import json
 import sentry_sdk
@@ -19,6 +21,7 @@ from sentry_sdk.integrations.starlette import StarletteIntegration
 from datetime import datetime, timezone
 from typing import Optional
 from dotenv import load_dotenv
+import ingest
 
 # Load environment variables from .env file
 load_dotenv()
@@ -32,8 +35,8 @@ if SENTRY_DSN:
             StarletteIntegration(transaction_style="endpoint"),
             FastApiIntegration(at_exit=True),
         ],
-        traces_sample_rate=1.0,
-        profiles_sample_rate=1.0,
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
+        profiles_sample_rate=float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1")),
     )
 
 # Structured JSON Logging
@@ -76,9 +79,20 @@ except Exception as e:
         return None
 import numpy as np
 
+DEFAULT_CORS_ORIGINS = "https://runningshoedeals.fyi,https://www.runningshoedeals.fyi,http://localhost:5173"
+CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",") if o.strip()]
+
+
+def require_admin(x_admin_key: Optional[str] = Header(None)) -> None:
+    """Reject the request unless X-Admin-Key matches ADMIN_KEY (constant-time compare)."""
+    admin_key = os.getenv("ADMIN_KEY", "")
+    if not admin_key or not x_admin_key or not secrets.compare_digest(x_admin_key, admin_key):
+        raise HTTPException(status_code=403, detail="Forbidden: invalid or missing admin key")
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"]
@@ -115,13 +129,7 @@ def get_collection():
     return _collection
 
 
-def parse_price(price_str: str) -> float:
-    """Robustly parse a price string to float. Returns inf on failure."""
-    if not price_str:
-        return float('inf')
-    cleaned = price_str.replace(',', '')
-    match = re.search(r'[\d]+\.?\d*', cleaned)
-    return float(match.group()) if match else float('inf')
+parse_price = ingest.parse_price
 
 
 def _normalize_text(value) -> str:
@@ -345,10 +353,7 @@ def health_check():
 
 
 @app.get("/admin/status")
-def scraper_status(x_admin_key: str = Header(None)):
-    admin_key = os.getenv("ADMIN_KEY", "")
-    if not admin_key or x_admin_key != admin_key:
-        raise HTTPException(status_code=403, detail="Forbidden: invalid or missing admin key")
+def scraper_status(_admin: None = Depends(require_admin)):
     try:
         runs_coll = get_db()["scraper_runs"]
         latest = list(runs_coll.find({}, {"_id": 0}).sort("started_at", -1).limit(50))
@@ -558,10 +563,7 @@ def search_shoes(request: Request, q: str = Query("", description="Search query;
 
 
 @app.post("/scrape")
-def scrape_and_store(x_admin_key: str = Header(None)):
-    admin_key = os.getenv("ADMIN_KEY", "")
-    if not admin_key or x_admin_key != admin_key:
-        raise HTTPException(status_code=403, detail="Forbidden: invalid or missing admin key")
+def scrape_and_store(_admin: None = Depends(require_admin)):
     shoes = []
     try:
         shoes.extend(runningwarehouse.scrape_runningwarehouse())
@@ -650,228 +652,47 @@ def scrape_and_store(x_admin_key: str = Header(None)):
 
 
 def add_shoes_to_db(shoes, db):
-    collection = db["shoes"]
-    timestamp = datetime.now(timezone.utc)
+    """Thin wrapper so the admin /scrape endpoint shares scrape_runner's ingest path."""
+    return ingest.add_shoes_to_db(shoes, db["shoes"])
 
-    for shoe in shoes:
-        shoe_model = shoe["model"]
-        brand = shoe["brand"]
-        price = shoe["price"]
-        image = shoe["image"]
-        retailer = shoe["retailer"]
-        link = shoe["link"]
-
-        # Skip shoes with no model name
-        if not shoe_model or not shoe_model.strip():
-            continue
-
-        existing_shoe = collection.find_one({"model": shoe_model})
-        variant_metadata = _build_variant_metadata(shoe, existing_shoe)
-
-        # Create price history entry
-        price_snapshot = {
-            "retailer": retailer,
-            "price": price,
-            "price_value": parse_price(price),
-            "timestamp": timestamp
-        }
-
-        if existing_shoe:
-            existing_retailer = None
-            for retailer_entry in existing_shoe.get("retailers", []):
-                if retailer_entry["retailer"] == retailer:
-                    existing_retailer = retailer_entry
-                    break
-
-            if existing_retailer:
-                # Update price if the new one is lower
-                existing_price_val = parse_price(existing_retailer.get("price", ""))
-                new_price_val = parse_price(price)
-                if new_price_val < existing_price_val:
-                    update_fields = {"retailers.$.price": price}
-                    if variant_metadata:
-                        update_fields.update(variant_metadata)
-                    collection.update_one(
-                        {"model": shoe_model, "retailers.retailer": retailer},
-                        {"$set": update_fields}
-                    )
-            else:
-                update_doc = {
-                    "$addToSet": {
-                        "retailers": {
-                            "retailer": retailer,
-                            "price": price,
-                            "link": link
-                        }
-                    }
-                }
-                if variant_metadata:
-                    update_doc["$set"] = variant_metadata
-                collection.update_one(
-                    {"model": shoe_model},
-                    update_doc
-                )
-            # Always append to price history
-            collection.update_one(
-                {"model": shoe_model},
-                {"$push": {"price_history": price_snapshot}}
-            )
-        else:
-            set_fields = {
-                "brand": brand,
-                "model": shoe_model,
-                "image": image,
-                "gender": shoe.get("gender"),
-                "category": shoe.get("category")
-            }
-            if variant_metadata:
-                set_fields.update(variant_metadata)
-            collection.update_one(
-                {"model": shoe_model},
-                {
-                    "$set": set_fields,
-                    "$addToSet": {
-                        "retailers": {
-                            "retailer": retailer,
-                            "price": price,
-                            "link": link
-                        }
-                    },
-                    "$push": {
-                        "price_history": price_snapshot
-                    }
-                },
-                upsert=True
-            )
-
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.strip().lower() in {"1", "true", "yes", "y", "available", "in_stock"}
-    return bool(value)
-
-
-def _normalize_variant_entry(raw_variant: dict) -> Optional[dict]:
-    if not isinstance(raw_variant, dict):
-        return None
-
-    size = str(raw_variant.get("size", "")).strip()
-    if not size:
-        return None
-
-    return {
-        "size": size,
-        "width": str(raw_variant.get("width", "")).strip(),
-        "price": raw_variant.get("price", ""),
-        "list_price": raw_variant.get("list_price", ""),
-        "available": _coerce_bool(raw_variant.get("available", False)),
-        "variant_id": str(raw_variant.get("variant_id", "")).strip(),
-        "link": str(raw_variant.get("link", "")).strip(),
-    }
-
-
-def _variant_identity_key(variant: dict) -> tuple[str, ...]:
-    variant_id = variant.get("variant_id", "")
-    if variant_id:
-        return ("id", variant_id)
-    return (
-        "variant",
-        variant.get("size", "").lower(),
-        variant.get("width", "").lower(),
-        variant.get("link", ""),
-    )
-
-
-def _merge_variant_entries(existing_variants, incoming_variants) -> list[dict]:
-    merged: dict[tuple[str, ...], dict] = {}
-
-    for raw_variant in list(existing_variants or []) + list(incoming_variants or []):
-        normalized = _normalize_variant_entry(raw_variant)
-        if not normalized:
-            continue
-
-        key = _variant_identity_key(normalized)
-        current = merged.get(key)
-        if current is None:
-            merged[key] = normalized
-            continue
-
-        current["available"] = current["available"] or normalized["available"]
-        if parse_price(str(normalized["price"])) < parse_price(str(current["price"])):
-            current["price"] = normalized["price"]
-        if parse_price(str(normalized["list_price"])) < parse_price(str(current["list_price"])):
-            current["list_price"] = normalized["list_price"]
-        if not current["width"] and normalized["width"]:
-            current["width"] = normalized["width"]
-        if not current["link"] and normalized["link"]:
-            current["link"] = normalized["link"]
-
-    return list(merged.values())
-
-
-def _build_variant_metadata(incoming_shoe: dict, existing_shoe: Optional[dict] = None) -> dict:
-    incoming_variants = incoming_shoe.get("size_variants") or incoming_shoe.get("variants") or []
-    if not incoming_variants:
-        return {}
-
-    existing_variants = []
-    if existing_shoe:
-        existing_variants = existing_shoe.get("size_variants") or existing_shoe.get("variants") or []
-
-    merged_variants = _merge_variant_entries(existing_variants, incoming_variants)
-    return {
-        "size_variants": merged_variants,
-        "available_sizes": sorted(
-            {variant["size"] for variant in merged_variants if variant.get("available") and variant.get("size")}
-        ),
-        "available_widths": sorted(
-            {variant["width"] for variant in merged_variants if variant.get("available") and variant.get("width")}
-        ),
-    }
 
 
 @app.delete("/reviews")
-def clear_all_reviews(x_admin_key: str = Header(None)):
+def clear_all_reviews(_admin: None = Depends(require_admin)):
     """Clear all reviews from the database. Requires X-Admin-Key header."""
-    admin_key = os.getenv("ADMIN_KEY", "")
-    if not admin_key or x_admin_key != admin_key:
-        raise HTTPException(status_code=403, detail="Forbidden: invalid or missing admin key")
     reviews_collection = get_db()["reviews"]
     result = reviews_collection.delete_many({})
     return {"message": "All reviews cleared", "deleted_count": result.deleted_count}
 
 
 @app.post("/scrape_reviews")
-def scrape_reddit_reviews(x_admin_key: str = Header(None)):
+def scrape_reddit_reviews(_admin: None = Depends(require_admin)):
     """Trigger the Reddit review scraper."""
-    admin_key = os.getenv("ADMIN_KEY", "")
-    if not admin_key or x_admin_key != admin_key:
-        raise HTTPException(status_code=403, detail="Forbidden: invalid or missing admin key")
     from scraper.reddit_scraper import scrape_and_store_reviews
     stored = scrape_and_store_reviews(limit=100, include_comments=True)
     return {"message": "reviews scraped and stored", "count": stored}
 
 
+MAX_CHAT_MESSAGE_LEN = 500
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=MAX_CHAT_MESSAGE_LEN)
+
+
 @app.post("/chat")
 @limiter.limit("10/minute")
-def chat_endpoint(request: Request, body: dict):
+def chat_endpoint(request: Request, body: ChatRequest):
     """AI shoe recommendation chatbot powered by Claude."""
     collection = get_collection()
-    message = body.get("message", "").strip()
+    message = body.message.strip()
     if not message:
         raise HTTPException(status_code=400, detail="Message is required")
 
     # Find relevant shoes using semantic or text search
     try:
-        query_embedding = None
-        if EMBEDDINGS_AVAILABLE:
-            query_embedding = np.array(model.encode(message))
-        else:
-            query_embedding_list = encode_query_via_api(message)
-            if query_embedding_list is not None:
-                query_embedding = np.array(query_embedding_list)
+        query_embedding_list = encode_query_via_api(message)
+        query_embedding = np.array(query_embedding_list) if query_embedding_list is not None else None
 
         if query_embedding is not None:
             shoes = list(collection.find({"embeddings": {"$exists": True}}, {"_id": 0}))
@@ -892,7 +713,7 @@ def chat_endpoint(request: Request, body: dict):
         else:
             relevant_shoes = _text_search_shoes(message, limit=8)
     except Exception as e:
-        print(f"Chat search error: {e}")
+        logger.warning("Chat semantic search failed, using text search: %s", e)
         relevant_shoes = _text_search_shoes(message, limit=8)
 
     # Fetch reviews for relevant shoes
@@ -1322,41 +1143,54 @@ def delete_alert(alert_id: str):
     return {"message": "Alert cancelled.", "alert_id": alert_id}
 
 
-@app.get("/alerts/unsubscribe")
+_UNSUBSCRIBE_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} — Running Shoe Deals</title>
+<style>
+body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0a;color:#fff;
+font-family:system-ui,sans-serif;padding:24px;box-sizing:border-box}}
+main{{max-width:420px;border:2px solid #bef264;padding:32px;background:#151515}}
+h1{{margin:0 0 12px;color:#bef264;text-transform:uppercase;letter-spacing:.04em;font-size:1.6rem}}
+p{{color:rgba(255,255,255,.7);line-height:1.5}}
+a{{display:inline-block;margin-top:12px;background:#bef264;color:#0a0a0a;padding:10px 18px;
+font-weight:700;text-decoration:none}}
+</style></head>
+<body><main><h1>{title}</h1><p>{message}</p><a href="{site_url}">Back to deals</a></main></body></html>"""
+
+
+def _unsubscribe_page(status_code: int, title: str, message: str) -> HTMLResponse:
+    from alerts import SITE_URL
+    body = _UNSUBSCRIBE_PAGE.format(title=title, message=message, site_url=SITE_URL)
+    return HTMLResponse(content=body, status_code=status_code)
+
+
+@app.get("/alerts/unsubscribe", response_class=HTMLResponse)
 def unsubscribe_alert(id: str = Query(..., description="The ID of the alert to unsubscribe from")):
-    """
-    Handle unsubscribe requests from email links.
-    In a real app, this would return a nice HTML success page.
-    """
-    alerts_coll = _alerts_collection()
+    """Handle one-click unsubscribe links from alert emails with a human-readable page."""
     try:
         oid = ObjectId(id)
     except Exception:
-        raise HTTPException(status_code=400, detail="Invalid alert ID.")
-    
-    result = alerts_coll.update_one(
-        {"_id": oid},
-        {"$set": {"active": False}}
-    )
+        return _unsubscribe_page(400, "Invalid link", "This unsubscribe link is malformed.")
+
+    try:
+        result = _alerts_collection().update_one({"_id": oid}, {"$set": {"active": False}})
+    except Exception:
+        logger.exception("Unsubscribe failed for alert %s", id)
+        return _unsubscribe_page(500, "Something went wrong", "Please try the link again in a minute.")
+
     if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Alert not found.")
-    
-    return {
-        "message": "You have been unsubscribed from this price alert.",
-        "success": True
-    }
+        return _unsubscribe_page(404, "Alert not found", "This alert may already have been removed.")
+    return _unsubscribe_page(200, "Unsubscribed", "You won't get any more emails for this price alert.")
 
 
 @app.post("/alerts/check")
-def check_alerts(x_admin_key: str = Header(None)):
+def check_alerts(_admin: None = Depends(require_admin)):
     """
     Manually trigger the price-alert checker.
     Called automatically by scrape_runner.py after each scrape cycle.
     Requires X-Admin-Key header.
     """
-    admin_key = os.getenv("ADMIN_KEY", "")
-    if not admin_key or x_admin_key != admin_key:
-        raise HTTPException(status_code=403, detail="Forbidden: invalid or missing admin key")
     from alerts import check_and_fire_alerts
     fired = check_and_fire_alerts(get_db())
     return {"message": f"Alert check complete.", "alerts_fired": fired}

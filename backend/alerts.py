@@ -27,6 +27,7 @@ Collection schema:
     }
 """
 
+import html as html_lib
 import os
 import smtplib
 import re
@@ -45,7 +46,9 @@ SMTP_USER     = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "ShoeScout")
 
-SITE_URL = os.getenv("SITE_URL", "https://shoescout.app")
+# SITE_URL: public frontend. API_URL: backend that serves /alerts/unsubscribe.
+SITE_URL = os.getenv("SITE_URL", "https://runningshoedeals.fyi").rstrip("/")
+API_URL = os.getenv("API_URL", "https://shoescout.onrender.com").rstrip("/")
 
 
 def _parse_price(price_str: str) -> float:
@@ -78,7 +81,11 @@ def _build_alert_email(
     msg["To"]      = email
 
     discount_pct = round((1 - current_price / target_price) * 100) if target_price > 0 else 0
-    unsubscribe_url = f"{SITE_URL}/alerts/unsubscribe?id={alert_id}"
+    unsubscribe_url = f"{API_URL}/alerts/unsubscribe?id={alert_id}"
+    plain_model = shoe_model
+    # Scraped values are untrusted: escape before interpolating into HTML.
+    shoe_model, shoe_brand, retailer = (html_lib.escape(v or "") for v in (shoe_model, shoe_brand, retailer))
+    shoe_image, buy_link = (html_lib.escape(v or "", quote=True) for v in (shoe_image, buy_link))
 
     html = f"""
 <!DOCTYPE html>
@@ -166,9 +173,9 @@ def _build_alert_email(
 
     plain = (
         f"Price Drop Alert — ShoeScout\n\n"
-        f"{shoe_model} is now ${current_price:.2f} at {retailer} "
+        f"{plain_model} is now ${current_price:.2f} at {html_lib.unescape(retailer)} "
         f"(your target was ${target_price:.2f}).\n\n"
-        f"Buy now: {buy_link}\n\n"
+        f"Buy now: {html_lib.unescape(buy_link)}\n\n"
         f"Unsubscribe: {unsubscribe_url}"
     )
 

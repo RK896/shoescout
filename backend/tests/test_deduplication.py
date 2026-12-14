@@ -37,14 +37,11 @@ def test_add_existing_shoe_new_retailer(mock_db):
     
     add_shoes_to_db(shoes, mock_db)
     
-    # Should be 2 calls: one for $addToSet (retailer) and one for $push (price_history)
-    assert mock_db["shoes"].update_one.call_count == 2
-    
-    first_call = mock_db["shoes"].update_one.call_args_list[0]
-    assert "$addToSet" in first_call[0][1]
-    
-    second_call = mock_db["shoes"].update_one.call_args_list[1]
-    assert "$push" in second_call[0][1]
+    # One combined update: $addToSet (retailer) + $push (price_history)
+    mock_db["shoes"].update_one.assert_called_once()
+    update = mock_db["shoes"].update_one.call_args[0][1]
+    assert "$addToSet" in update
+    assert "$push" in update
 
 def test_add_existing_shoe_lower_price(mock_db):
     shoes = [
@@ -59,17 +56,13 @@ def test_add_existing_shoe_lower_price(mock_db):
     
     add_shoes_to_db(shoes, mock_db)
     
-    # Should be 2 calls: one for $set (price) and one for $push (price_history)
-    assert mock_db["shoes"].update_one.call_count == 2
-    
-    first_call = mock_db["shoes"].update_one.call_args_list[0]
-    assert first_call[0][0] == {"model": "Nike Pegasus 41", "retailers.retailer": "Nike"}
-    assert first_call[0][1]["$set"]["retailers.$.price"] == "$110.00"
-    
-    second_call = mock_db["shoes"].update_one.call_args_list[1]
-    assert "$push" in second_call[0][1]
+    mock_db["shoes"].update_one.assert_called_once()
+    query, update = mock_db["shoes"].update_one.call_args[0]
+    assert query == {"model": "Nike Pegasus 41", "retailers.retailer": "Nike"}
+    assert update["$set"]["retailers.$.price"] == "$110.00"
+    assert "$push" in update
 
-def test_add_existing_shoe_higher_price_no_update(mock_db):
+def test_add_existing_shoe_higher_price_updates(mock_db):
     shoes = [
         {"model": "Nike Pegasus 41", "brand": "Nike", "price": "$140.00", "image": "img.jpg", "retailer": "Nike", "link": "link1"}
     ]
@@ -82,10 +75,10 @@ def test_add_existing_shoe_higher_price_no_update(mock_db):
     
     add_shoes_to_db(shoes, mock_db)
     
-    # Should be 1 call: only the $push to price_history
+    # Sale ended: the higher price must replace the stale lower one
     mock_db["shoes"].update_one.assert_called_once()
     args, kwargs = mock_db["shoes"].update_one.call_args
-    assert "$push" in args[1]
+    assert args[1]["$set"]["retailers.$.price"] == "$140.00"
     assert "price_history" in args[1]["$push"]
 
 
@@ -215,9 +208,8 @@ def test_add_existing_shoe_merges_variant_metadata(mock_db):
 
     add_shoes_to_db(shoes, mock_db)
 
-    assert mock_db["shoes"].update_one.call_count == 2
-    first_call = mock_db["shoes"].update_one.call_args_list[0]
-    set_fields = first_call[0][1]["$set"]
+    mock_db["shoes"].update_one.assert_called_once()
+    set_fields = mock_db["shoes"].update_one.call_args[0][1]["$set"]
     assert set_fields["size_variants"][0]["size"] == "9.5"
     assert set_fields["available_sizes"] == ["10", "10.5", "9.5"]
     assert set_fields["available_widths"] == ["2E", "D"]
