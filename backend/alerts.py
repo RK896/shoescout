@@ -1,5 +1,5 @@
 """
-Price Alert System for ShoeScout.
+Price Alert System for runningshoedeals.fyi.
 
 Stores user alerts in MongoDB `alerts` collection and sends email
 notifications when a shoe's current price drops to or below the
@@ -10,7 +10,7 @@ Email is sent via SMTP (default: Gmail). Set these env vars:
     SMTP_PORT      — default: 587
     SMTP_USER      — sender Gmail address
     SMTP_PASSWORD  — Gmail App Password (not your account password)
-    SMTP_FROM_NAME — display name, default: ShoeScout
+    SMTP_FROM_NAME — display name, default: runningshoedeals.fyi
 
 Collection schema:
     {
@@ -44,7 +44,7 @@ SMTP_HOST     = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT     = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER     = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "ShoeScout")
+SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "runningshoedeals.fyi")
 
 # SITE_URL: public frontend. API_URL: backend that serves /alerts/unsubscribe.
 SITE_URL = os.getenv("SITE_URL", "https://runningshoedeals.fyi").rstrip("/")
@@ -93,7 +93,7 @@ def _build_alert_email(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Price Alert — ShoeScout</title>
+  <title>Price Alert — runningshoedeals.fyi</title>
 </head>
 <body style="margin:0;padding:0;background:#f1f5f9;font-family:'Segoe UI',system-ui,sans-serif;color:#1e293b;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:32px 16px;">
@@ -103,7 +103,7 @@ def _build_alert_email(
         <!-- Header -->
         <tr>
           <td style="background:#0f172a;padding:24px 32px;text-align:center;">
-            <div style="font-size:28px;font-weight:800;color:#f97316;letter-spacing:-0.5px;">ShoeScout</div>
+            <div style="font-size:28px;font-weight:800;color:#f97316;letter-spacing:-0.5px;">runningshoedeals.fyi</div>
             <div style="color:rgba(255,255,255,0.6);font-size:13px;margin-top:4px;">Price Alert Triggered</div>
           </td>
         </tr>
@@ -146,10 +146,10 @@ def _build_alert_email(
         <tr>
           <td style="padding:0 32px 24px;border-top:1px solid #e2e8f0;background:#fafafa;">
             <p style="color:#64748b;font-size:13px;margin:20px 0 12px;">
-              Want to see more deals? Browse the full ShoeScout catalog for more running shoe deals, AI-powered recommendations, and Reddit community reviews.
+              Want to see more deals? Browse the full catalog for more running shoe deals, AI-powered recommendations, and Reddit community reviews.
             </p>
             <a href="{SITE_URL}" style="display:inline-block;background:#0f172a;color:white;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;">
-              View All Deals on ShoeScout
+              View All Deals on runningshoedeals.fyi
             </a>
           </td>
         </tr>
@@ -158,7 +158,7 @@ def _build_alert_email(
         <tr>
           <td style="padding:20px 32px;text-align:center;border-top:1px solid #e2e8f0;">
             <p style="color:#94a3b8;font-size:11px;margin:0;">
-              You're receiving this because you set a price alert on ShoeScout.<br>
+              You're receiving this because you set a price alert on runningshoedeals.fyi.<br>
               <a href="{unsubscribe_url}" style="color:#64748b;">Unsubscribe from this alert</a>
             </p>
           </td>
@@ -172,7 +172,7 @@ def _build_alert_email(
 """
 
     plain = (
-        f"Price Drop Alert — ShoeScout\n\n"
+        f"Price Drop Alert — runningshoedeals.fyi\n\n"
         f"{plain_model} is now ${current_price:.2f} at {html_lib.unescape(retailer)} "
         f"(your target was ${target_price:.2f}).\n\n"
         f"Buy now: {html_lib.unescape(buy_link)}\n\n"

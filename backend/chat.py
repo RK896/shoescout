@@ -35,7 +35,7 @@ def format_shoes_for_context(shoes_with_reviews: list) -> str:
     return "\n".join(lines)
 
 
-SYSTEM_PROMPT = """You are ShoeScout AI, a friendly and knowledgeable running shoe expert assistant.
+SYSTEM_PROMPT = """You are the runningshoedeals.fyi shoe finder, a friendly and knowledgeable running shoe expert assistant.
 
 You have access to real-time price data and Reddit community reviews for running shoes in our database. Your job is to help users find the perfect running shoe.
 

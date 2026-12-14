@@ -61,7 +61,7 @@ logger.addHandler(handler)
 
 # Rate limiting setup
 limiter = Limiter(key_func=get_remote_address)
-app = FastAPI(title="ShoeScout API")
+app = FastAPI(title="runningshoedeals.fyi API")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -340,7 +340,7 @@ def _prepare_shoe_response(shoe: dict, discount_threshold: float = 5.0) -> dict:
 
 @app.get("/")
 def read_root():
-    return {"message": "ShoeScout API is live!"}
+    return {"message": "runningshoedeals.fyi API is live!"}
 
 
 @app.get("/health")
@@ -1146,7 +1146,7 @@ def delete_alert(alert_id: str):
 _UNSUBSCRIBE_PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} — Running Shoe Deals</title>
+<title>{title} — runningshoedeals.fyi</title>
 <style>
 body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0a;color:#fff;
 font-family:system-ui,sans-serif;padding:24px;box-sizing:border-box}}

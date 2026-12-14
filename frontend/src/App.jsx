@@ -1,7 +1,10 @@
 import "./App.css";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const PRODUCTION_API_URL = "https://shoescout.onrender.com";
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? PRODUCTION_API_URL : "http://localhost:8000");
+const SITE_NAME = "runningshoedeals.fyi";
 
 // Chart palette — matches the neo-brutalist tokens in App.css (:root)
 const CHART_COLORS = [
@@ -1084,7 +1087,7 @@ function ChatPanel({ onClose }) {
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Hi! I'm ShoeScout AI 👟 Tell me what you're looking for — running style, foot type, budget, distance — and I'll find the best match from our database.",
+      text: `Hi! I'm the ${SITE_NAME} shoe finder 👟 Tell me what you're looking for — running style, foot type, budget, distance — and I'll find the best match from our database.`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -1135,7 +1138,7 @@ function ChatPanel({ onClose }) {
   return (
     <div className="chat-panel">
       <div className="chat-panel-header">
-        <span>🤖 ShoeScout AI</span>
+        <span>🤖 Shoe Finder AI</span>
         <button onClick={onClose} aria-label="Close chat">×</button>
       </div>
       <div className="chat-messages">
@@ -1413,10 +1416,10 @@ function PrivacyPage({ onBack }) {
       <p>You can unsubscribe from any alert at any time using the unsubscribe link included in every alert email, or by contacting us. Upon request, we will delete all data associated with your email address.</p>
 
       <h2>Cookies</h2>
-      <p>ShoeScout does not use cookies or tracking pixels. We do not run analytics or advertising scripts.</p>
+      <p>{SITE_NAME} does not use cookies or tracking pixels. We do not run analytics or advertising scripts.</p>
 
       <h2>Third-party services</h2>
-      <p>ShoeScout aggregates publicly available pricing information from third-party retailer websites. We are not affiliated with any retailer. Links to retailer sites are provided for convenience; their own privacy policies apply once you leave ShoeScout.</p>
+      <p>{SITE_NAME} aggregates publicly available pricing information from third-party retailer websites. We are not affiliated with any retailer. Links to retailer sites are provided for convenience; their own privacy policies apply once you leave {SITE_NAME}.</p>
 
       <h2>Contact</h2>
       <p>For privacy questions or data deletion requests, contact us at <a href="mailto:rk999@njit.edu">rk999@njit.edu</a>.</p>
@@ -1432,22 +1435,22 @@ function TermsPage({ onBack }) {
       <p className="legal-updated">Last updated: April 2026</p>
 
       <h2>Service description</h2>
-      <p>ShoeScout is a free price-aggregation tool that collects and displays publicly available pricing data from running shoe retailers. We provide AI-powered search, community reviews, and price-drop alert subscriptions.</p>
+      <p>{SITE_NAME} is a free price-aggregation tool that collects and displays publicly available pricing data from running shoe retailers. We provide AI-powered search, community reviews, and price-drop alert subscriptions.</p>
 
       <h2>No warranties</h2>
-      <p>Price and availability information is provided "as is" and may be delayed or inaccurate. ShoeScout makes no guarantee that prices shown are current or accurate. Always verify pricing directly on the retailer's website before purchasing.</p>
+      <p>Price and availability information is provided "as is" and may be delayed or inaccurate. {SITE_NAME} makes no guarantee that prices shown are current or accurate. Always verify pricing directly on the retailer's website before purchasing.</p>
 
       <h2>Affiliate disclosure</h2>
-      <p>ShoeScout may earn affiliate commissions from purchases made through links on this site. This does not affect the prices shown or our editorial coverage of shoes.</p>
+      <p>{SITE_NAME} may earn affiliate commissions from purchases made through links on this site. This does not affect the prices shown or our editorial coverage of shoes.</p>
 
       <h2>Acceptable use</h2>
-      <p>You may not use ShoeScout to scrape, republish, or resell our data. You may not attempt to circumvent rate limits or access admin endpoints without authorization. Automated access without permission is prohibited.</p>
+      <p>You may not use {SITE_NAME} to scrape, republish, or resell our data. You may not attempt to circumvent rate limits or access admin endpoints without authorization. Automated access without permission is prohibited.</p>
 
       <h2>Limitation of liability</h2>
-      <p>ShoeScout is not liable for any purchase decisions made based on information provided on this site. We are not responsible for retailer pricing errors, out-of-stock items, or changes in product availability.</p>
+      <p>{SITE_NAME} is not liable for any purchase decisions made based on information provided on this site. We are not responsible for retailer pricing errors, out-of-stock items, or changes in product availability.</p>
 
       <h2>Changes</h2>
-      <p>We may update these terms at any time. Continued use of ShoeScout after changes constitutes acceptance of the updated terms.</p>
+      <p>We may update these terms at any time. Continued use of {SITE_NAME} after changes constitutes acceptance of the updated terms.</p>
 
       <h2>Contact</h2>
       <p>Questions about these terms? Contact us at <a href="mailto:rk999@njit.edu">rk999@njit.edu</a>.</p>
@@ -1848,7 +1851,7 @@ function App() {
     <div className="app">
       <div className="header">
         <div className="header-title">
-          <h1>ShoeScout</h1>
+          <h1 className="site-title">runningshoedeals<span className="site-title-tld">.fyi</span></h1>
         </div>
         <p className="header-tagline">Find the best deals on running shoes from 15+ retailers</p>
         <p className="header-updated">Prices updated every 6 hours · AI-powered search · Reddit community reviews</p>
@@ -2038,7 +2041,7 @@ function App() {
       </button>
 
       <footer className="site-footer">
-        <span>© {new Date().getFullYear()} ShoeScout</span>
+        <span>© {new Date().getFullYear()} {SITE_NAME}</span>
         <span className="site-footer-sep">·</span>
         <button className="site-footer-link" onClick={() => setCurrentView("privacy")}>Privacy Policy</button>
         <span className="site-footer-sep">·</span>

@@ -1,5 +1,5 @@
 /* ============================================================
-   ShoeScout — Neo-Brutalist Athletic Tech Design System
+   runningshoedeals.fyi — Neo-Brutalist Athletic Tech Design System
    ============================================================ */
 
 @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&family=Azeret+Mono:wght@400;500;600;700&display=swap');
@@ -128,7 +128,8 @@ ul {
 
 h1 {
   font-family: var(--font-display);
-  font-size: 4.5rem;
+  font-size: clamp(1.9rem, 8.5vw, 4.5rem);
+  overflow-wrap: anywhere;
   font-weight: 400;
   letter-spacing: 0.05em;
   color: var(--lime);
@@ -139,6 +140,10 @@ h1 {
     0 0 40px var(--lime-glow);
   margin: 0;
   animation: titlePulse 3s ease-in-out infinite;
+}
+
+.site-title-tld {
+  color: var(--magenta);
 }
 
 @keyframes titlePulse {
@@ -2373,7 +2378,7 @@ h1 {
 
 /* Tablets and smaller */
 @media (max-width: 900px) {
-  h1 {
+  h1:not(.site-title) {
     font-size: 3rem;
   }
 
@@ -2424,7 +2429,7 @@ h1 {
 
 /* Mobile phones */
 @media (max-width: 600px) {
-  h1 {
+  h1:not(.site-title) {
     font-size: 2.5rem;
   }
 
