@@ -1,0 +1,13 @@
+// Cloudflare Worker that serves the built frontend at runningshoedeals.fyi.
+// `wrangler deploy` runs build.command first, then uploads frontend/dist.
+{
+  "name": "shoescout",
+  "compatibility_date": "2026-12-01",
+  "build": {
+    "command": "cd frontend && npm ci && npm run build"
+  },
+  "assets": {
+    "directory": "./frontend/dist",
+    "not_found_handling": "single-page-application"
+  }
+}
