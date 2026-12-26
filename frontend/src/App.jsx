@@ -6,22 +6,22 @@ const API_BASE_URL =
   import.meta.env.VITE_API_URL || (import.meta.env.PROD ? PRODUCTION_API_URL : "http://localhost:8000");
 const SITE_NAME = "runningshoedeals.fyi";
 
-// Chart palette — matches the neo-brutalist tokens in App.css (:root)
+// Chart palette — matches the "cardstock" tokens in App.css (:root)
 const CHART_COLORS = [
-  "#bef264", // --lime
-  "#00f5ff", // --cyan
-  "#f72585", // --magenta
-  "#ff6b35", // --orange
-  "#c77dff", // light purple
-  "#f5f5f5", // --white-soft
+  "#d9572b", // --clay
+  "#3f7d4e", // --moss
+  "#3b6ea5", // ink blue
+  "#c9962b", // --ochre
+  "#8a4f7d", // plum
+  "#57514a", // --ink-soft
 ];
 
 const CHART_THEME = {
-  plotBg: "#151515", // --black-soft
-  grid: "rgba(255, 255, 255, 0.08)",
-  axisLabel: "rgba(255, 255, 255, 0.55)",
-  crosshair: "#ffffff",
-  dotStroke: "#0a0a0a", // --black
+  plotBg: "#fffdf9", // --card
+  grid: "rgba(31, 28, 24, 0.08)",
+  axisLabel: "#8f877c", // --ink-faint
+  crosshair: "#1f1c18", // --ink
+  dotStroke: "#fffdf9", // --card
 };
 
 // Popular shoes to suggest when no results found
@@ -192,16 +192,22 @@ function getDiscountPercent(shoe) {
 // Shoe image with graceful fallback
 function ShoeImage({ src, alt }) {
   const [failed, setFailed] = useState(false);
-  if (!src || failed) {
-    return <div className="shoe-img-placeholder">👟</div>;
-  }
+  // The tray wrapper lets white product photos multiply into the paper background.
   return (
-    <img
-      src={src}
-      alt={alt}
-      className="shoe-img"
-      onError={() => setFailed(true)}
-    />
+    <div className="shoe-img-tray">
+      {!src || failed ? (
+        <div className="shoe-img-placeholder" aria-hidden="true">👟</div>
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          className="shoe-img"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
   );
 }
 

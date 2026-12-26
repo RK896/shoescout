@@ -1,5 +1,5 @@
 /* ============================================================
-   Global Base Styles - runningshoedeals.fyi Neo-Brutalist Theme
+   Global base styles — runningshoedeals.fyi
    ============================================================ */
 
 :root {
@@ -7,7 +7,7 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -32,20 +32,20 @@ a {
 }
 
 a:focus-visible {
-  outline: 2px solid #bef264;
+  outline: 2px solid #d9572b;
   outline-offset: 2px;
 }
 
 /* Button focus states */
 button:focus-visible {
-  outline: 2px solid #bef264;
+  outline: 2px solid #d9572b;
   outline-offset: 2px;
 }
 
 /* Input focus states */
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid #bef264;
+  outline: 2px solid #d9572b;
   outline-offset: 2px;
 }
 
@@ -60,11 +60,11 @@ button {
 
 /* Selection colors */
 ::selection {
-  background: #bef264;
-  color: #0a0a0a;
+  background: #fbe7dd;
+  color: #a8401c;
 }
 
 ::-moz-selection {
-  background: #bef264;
-  color: #0a0a0a;
+  background: #fbe7dd;
+  color: #a8401c;
 }
