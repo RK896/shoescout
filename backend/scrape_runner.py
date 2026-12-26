@@ -84,6 +84,12 @@ def run_all_scrapers():
     add_shoes_to_db(all_shoes, collection)
     print(f"\nTotal scraped: {len(all_shoes)} shoes stored/updated in MongoDB")
 
+    try:
+        from embeddings import backfill_missing_embeddings
+        print(f"Embedded {backfill_missing_embeddings(db)} new shoes")
+    except Exception as e:
+        print(f"Embedding backfill failed (non-fatal): {e}")
+
     # Check price alerts and fire emails
     try:
         from alerts import check_and_fire_alerts

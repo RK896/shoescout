@@ -110,6 +110,48 @@ def encode_batch_via_api(texts: list, input_type: str = "search_document"):
 
 
 # ---------------------------------------------------------------------------
+# Batch backfill (run by scrape_runner after ingest, never on a GET request)
+# ---------------------------------------------------------------------------
+
+MAX_REVIEWS_FOR_EMBEDDING = 10
+MAX_PROS_CONS_PER_REVIEW = 3
+
+
+def _review_text(reviews_doc) -> str:
+    if not reviews_doc:
+        return ""
+    parts = []
+    for review in (reviews_doc.get("reviews") or [])[:MAX_REVIEWS_FOR_EMBEDDING]:
+        if review.get("summary"):
+            parts.append(review["summary"])
+        parts.extend(review.get("pros", [])[:MAX_PROS_CONS_PER_REVIEW])
+        parts.extend(review.get("cons", [])[:MAX_PROS_CONS_PER_REVIEW])
+    return " ".join(parts)
+
+
+def backfill_missing_embeddings(db) -> int:
+    """Embed every shoe that has no embedding yet. Returns how many were written."""
+    projection = {"_id": 0, "model": 1, "brand": 1, "retailers": 1}
+    shoes = list(db["shoes"].find({"embeddings": {"$exists": False}}, projection))
+    if not shoes:
+        return 0
+
+    reviews = db["reviews"]
+    texts = [
+        create_shoe_text(shoe, review_text=_review_text(reviews.find_one({"shoe_model": shoe["model"]}, {"reviews": 1})))
+        for shoe in shoes
+    ]
+    vectors = encode_batch_via_api(texts, input_type="search_document")
+    if not vectors:
+        print(f"Embedding backfill skipped: Cohere unavailable ({len(shoes)} shoes waiting)")
+        return 0
+
+    for shoe, vector in zip(shoes, vectors):
+        db["shoes"].update_one({"model": shoe["model"]}, {"$set": {"embeddings": vector}})
+    return len(vectors)
+
+
+# ---------------------------------------------------------------------------
 # Kept for import compatibility — no-ops since we dropped local model
 # ---------------------------------------------------------------------------
 

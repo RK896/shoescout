@@ -327,13 +327,9 @@ def _prepare_shoe_response(shoe: dict, discount_threshold: float = 5.0) -> dict:
     if widths:
         shoe["available_widths"] = widths
 
+    # The browser never uses these; embeddings alone are 384 floats per shoe.
     shoe.pop("price_history", None)
-
-    if "embeddings" in shoe and shoe["embeddings"] is not None:
-        if hasattr(shoe["embeddings"], "tolist"):
-            shoe["embeddings"] = shoe["embeddings"].tolist()
-        elif not isinstance(shoe["embeddings"], list):
-            shoe["embeddings"] = list(shoe["embeddings"])
+    shoe.pop("embeddings", None)
 
     return shoe
 
@@ -391,10 +387,8 @@ def ensure_indexes():
 
 
 def _shoes_for_response(shoes_list):
-    """Return shoes with embeddings stripped for JSON response."""
-    for s in shoes_list:
-        s.pop("embeddings", None)
-    return shoes_list
+    """Shape every shoe list the same way as /shoes (derived fields, no heavy fields)."""
+    return [_prepare_shoe_response(shoe) for shoe in shoes_list]
 
 
 def _text_search_shoes(query: str, limit: int = 100):
@@ -469,41 +463,8 @@ def get_shoes(
             total_count = collection.count_documents(query)
             shoes = list(collection.find(query, {"_id": 0}).skip(skip).limit(limit))
 
-            # Ensure all embeddings are lists (not numpy arrays) for JSON serialization
-            shoes = [_prepare_shoe_response(shoe) for shoe in shoes]
+            shoes = _shoes_for_response(shoes)
 
-        # Generate embeddings in batch for shoes that don't have them yet.
-        # Cap at 100 per call so they accumulate over time without blocking the request.
-        shoes_needing_embeddings = [s for s in shoes if s.get("embeddings") is None][:100]
-        if shoes_needing_embeddings:
-            reviews_collection = get_db()["reviews"]
-            reviews_by_model = {}
-            for shoe in shoes_needing_embeddings:
-                model_name = shoe.get("model")
-                doc = reviews_collection.find_one({"shoe_model": model_name}, {"reviews": 1})
-                if doc and doc.get("reviews"):
-                    parts = []
-                    for rev in doc["reviews"][:10]:
-                        if rev.get("summary"):
-                            parts.append(rev["summary"])
-                        for p in rev.get("pros", [])[:3]:
-                            parts.append(p)
-                        for c in rev.get("cons", [])[:3]:
-                            parts.append(c)
-                    if parts:
-                        reviews_by_model[model_name] = " ".join(parts)
-
-            texts = [
-                create_shoe_text(shoe, review_text=reviews_by_model.get(shoe.get("model"), ""))
-                for shoe in shoes_needing_embeddings
-            ]
-            embeddings = encode_batch_via_api(texts, input_type="search_document")
-            if embeddings:
-                for shoe, embedding in zip(shoes_needing_embeddings, embeddings):
-                    collection.update_one({"model": shoe["model"]}, {"$set": {"embeddings": embedding}})
-                    shoe["embeddings"] = embedding
-                print(f"Cohere: generated embeddings for {len(embeddings)} shoes")
-        
         return {
             "shoes": shoes,
             "page": page,
