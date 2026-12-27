@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { SWATCH } from "../lib/catalog";
 import { money, parsePrice, shoePath, timeAgo } from "../lib/format";
 import { VoteButton } from "./Popular";
 import { DealBadges, ReviewStatsLine, ShoeImage, Sparkline } from "./primitives";
@@ -62,6 +63,12 @@ function ShoeCard({ shoe, onOpen, onCompareToggle, isCompareSelected, canCompare
         <p className="card-brand-row">
           <span className="brand-name">{shoe.brand}</span>
           {shoe.category && <span className="card-chip">{shoe.category}</span>}
+          {shoe.colorway_count > 1 && (
+            <span className="card-colors" title={`${shoe.colorway_count} colorways`}>
+              {(shoe.color_keys || []).slice(0, 5).map((c) => <i key={c} style={{ background: SWATCH[c] }} />)}
+              <span>{shoe.colorway_count} colors</span>
+            </span>
+          )}
         </p>
 
         <div className="card-price-row">

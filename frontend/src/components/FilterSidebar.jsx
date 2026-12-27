@@ -1,4 +1,4 @@
-import { PRICE_CEILING, SIZE_OPTIONS, SORT_OPTIONS, WIDTH_OPTIONS, hasActiveFilters, toggleIn } from "../lib/catalog";
+import { COLOR_OPTIONS, PRICE_CEILING, SIZE_OPTIONS, SORT_OPTIONS, WIDTH_OPTIONS, hasActiveFilters, toggleIn } from "../lib/catalog";
 
 const PRICE_GAP = 10;
 
@@ -59,6 +59,20 @@ export default function FilterSidebar({ filters, onChange, onClear, brands, reta
           <select className="sort-select" value={filters.width} onChange={(e) => set({ width: e.target.value })} aria-label="Width">
             {WIDTH_OPTIONS.map((o) => <option key={o.value || "any"} value={o.value}>{o.label}</option>)}
           </select>
+        </div>
+      </div>
+
+      <div className="filter-section">
+        <h4>Color</h4>
+        <div className="color-swatches" role="group" aria-label="Color">
+          {COLOR_OPTIONS.map((c) => {
+            const on = filters.colors.includes(c.value);
+            return (
+              <button key={c.value} className={`color-swatch ${on ? "color-swatch--on" : ""}`} aria-pressed={on}
+                title={c.label} aria-label={c.label} style={{ "--swatch": c.swatch }}
+                onClick={() => set({ colors: toggleIn(filters.colors, c.value) })} />
+            );
+          })}
         </div>
       </div>
 

@@ -1,12 +1,13 @@
 # 👟 runningshoedeals.fyi
 
-Running-shoe deal tracker (repo name: ShoeScout). It scrapes 17 retailers every 6 hours, keeps price history, and tells you whether a price is actually good: typical price, all-time lows, and a buy-or-wait verdict. On top of that are Reddit review intelligence, natural-language search, a tool-using AI shoe finder, and a "Deal Hunter" that keeps searching for you.
+Running-shoe deal tracker (repo name: ShoeScout). It scrapes 19 retailers every 6 hours, keeps price history, and tells you whether a price is actually good: typical price, all-time lows, and a buy-or-wait verdict. On top of that are Reddit review intelligence, natural-language search, a tool-using AI shoe finder, and a "Deal Hunter" that keeps searching for you.
 
 ## Features
 
 - **Deal quality, not just "% off"**: typical (90-day median) price, all-time and 90-day lows, drop cadence, and a buy / wait / fair verdict that always shows its reason. 30-day sparklines on every card.
 - **Natural-language search**: "wide trail shoes under $100" becomes hard filters (width, terrain, price), and the rest is ranked by Cohere embeddings held in an in-memory matrix.
 - **AI shoe finder**: Claude with tools (catalog search, price history, reviews, deals). Remembers the conversation and answers with shoe cards you can buy from.
+- **Colorways and color filter**: every colorway is kept with its own image and cheapest listing; filter by color, gender-aware sizes (a women's 8 never matches a men's 8).
 - **One entry per shoe**: colorways, naming variants ("Men's ASICS Gel-Cumulus® 28 Black/Blue Running Shoe") and messy brand fields collapse into one shoe (`identity.py`), so prices compare across retailers.
 - **Most-loved leaderboard**: community votes (one per shoe per visitor, IPs stored only as salted hashes), all-time and this week.
 - **Email features (paused)**: price alerts and the Deal Hunter are built (double opt-in, unsubscribe tokens) but off until `EMAIL_FEATURES=on` (API + scraper) and `VITE_EMAIL_FEATURES=on` (frontend).

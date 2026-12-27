@@ -17,7 +17,7 @@ from classify import is_shoe
 
 BULK_CHUNK = 500
 _DERIVE_PROJECTION = {"_id": 1, "retailers": 1, "price_history": 1, "size_variants": 1,
-                      "variants": 1, "available_sizes": 1, "available_widths": 1}
+                      "variants": 1, "available_sizes": 1, "available_widths": 1, "colorways": 1}
 
 
 def sweep_stale_retailers(collection, now: Optional[datetime] = None) -> int:
@@ -208,9 +208,27 @@ def _merge_retailers(docs: list) -> list:
     return list(best.values())
 
 
+def _colorways_from_docs(docs: list) -> list:
+    """Colorway entries rebuilt from whole documents (one doc used to be one colorway)."""
+    from catalog import current_best
+    from colorways import merge_colorways
+    from identity import color_buckets, identify
+    entries = []
+    for doc in docs:
+        name = identify(doc.get("brand"), doc.get("model")).get("colorway")
+        if not name:
+            continue
+        price, retailer, link = current_best(doc.get("retailers"))
+        entries.append({"name": name, "colors": color_buckets(name), "image": doc.get("image"), "retailer": retailer,
+                        "price": f"${price:.2f}" if price else None, "price_value": price, "link": link,
+                        "last_seen": None})
+    return merge_colorways(next((d.get("colorways") for d in docs if d.get("colorways")), []), entries)
+
+
 def _merged_document(docs: list, identity: dict) -> dict:
     """Fields for the surviving doc, combining every doc in the group."""
     primary = docs[0]
+    identity = {k: v for k, v in identity.items() if k != "colorway"}
     history = sorted((e for d in docs for e in d.get("price_history") or []),
                      key=lambda e: str(e.get("timestamp", "")))[-MAX_HISTORY_AFTER_MERGE:]
     genders = {g for d in docs for g in (d.get("genders") or ([d["gender"]] if d.get("gender") else [])) if g}
@@ -232,6 +250,7 @@ def _merged_document(docs: list, identity: dict) -> dict:
         "size_variants": variants,
         "available_sizes": sizes,
         "available_widths": widths,
+        "colorways": _colorways_from_docs(docs),
         "merged_from": sorted({d["model"] for d in docs if d["model"] != identity["model"]} | set(primary.get("merged_from") or [])),
     }
 
@@ -264,7 +283,7 @@ def _needs_work(group: list, identity: dict) -> bool:
         return True
     doc = group[0]
     return (doc.get("model") != identity["model"] or doc.get("brand") != identity["brand"]
-            or doc.get("model_key") != identity["model_key"] or "genders" not in doc)
+            or doc.get("model_key") != identity["model_key"] or "genders" not in doc or "colorways" not in doc)
 
 
 def merge_duplicate_shoes(database, dry_run: bool = False) -> dict:
@@ -276,7 +295,7 @@ def merge_duplicate_shoes(database, dry_run: bool = False) -> dict:
     shoes = database["shoes"]
     groups: dict = {}
     for doc in shoes.find({}, {"_id": 1, "model": 1, "brand": 1, "model_key": 1, "genders": 1,
-                               "retailers": 1, "price_history": 1}):
+                               "retailers": 1, "price_history": 1, "colorways": {"$slice": 1}}):
         ident = identify(doc.get("brand"), doc.get("model"))
         groups.setdefault(ident["model_key"], []).append((doc, ident))
 
@@ -308,3 +327,16 @@ def merge_duplicate_shoes(database, dry_run: bool = False) -> dict:
         if old_models:
             _repoint_references(database, old_models, identity["model"])
     return stats
+
+
+def backfill_colorways_from_backups(database) -> int:
+    """Shoes merged before colorways existed: rebuild them from shoes_merge_backup."""
+    shoes, backups = database["shoes"], database["shoes_merge_backup"]
+    done = 0
+    for doc in shoes.find({"colorways": {"$size": 0}, "merged_from.0": {"$exists": True}}, {"_id": 1, "model": 1}):
+        originals = list(backups.find({"merged_into": doc["model"]}, {"_id": 0}))
+        colorways = _colorways_from_docs(originals)
+        if colorways:
+            shoes.update_one({"_id": doc["_id"]}, {"$set": {"colorways": colorways}})
+            done += 1
+    return done

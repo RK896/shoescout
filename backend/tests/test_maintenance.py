@@ -25,7 +25,7 @@ def test_refresh_derived_fields_stores_query_fields(mongo):
                                         size_variants=[{"size": "10 1/2", "width": "2E"}]))
     assert maintenance.refresh_derived_fields(mongo["shoes"], now=NOW) == 1
     doc = mongo["shoes"].find_one()
-    assert doc["best_price"] == 90.0 and doc["size_keys"] == ["10.5"] and doc["width_keys"] == ["wide"]
+    assert doc["best_price"] == 90.0 and doc["size_keys"] == ["10.5", "?:10.5"] and doc["width_keys"] == ["wide"]
 
 
 def test_summarize_reviews():

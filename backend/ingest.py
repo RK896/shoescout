@@ -59,13 +59,14 @@ def _normalize_variant_entry(raw_variant) -> Optional[dict]:
         "available": _coerce_bool(raw_variant.get("available", False)),
         "variant_id": str(raw_variant.get("variant_id", "")).strip(),
         "link": str(raw_variant.get("link", "")).strip(),
+        "gender": raw_variant.get("gender") or None,
     }
 
 
 def _variant_identity_key(variant: dict) -> tuple:
     if variant.get("variant_id"):
         return ("id", variant["variant_id"])
-    return ("variant", variant["size"].lower(), variant["width"].lower(), variant["link"])
+    return ("variant", variant["size"].lower(), variant["width"].lower(), variant["link"], variant.get("gender"))
 
 
 def _merge_variant_entries(existing_variants, incoming_variants) -> list:
@@ -89,6 +90,9 @@ def _build_variant_metadata(incoming_shoe: dict, existing_shoe: Optional[dict] =
     incoming_variants = incoming_shoe.get("size_variants") or incoming_shoe.get("variants") or []
     if not incoming_variants:
         return {}
+    gender = incoming_shoe.get("gender")
+    incoming_variants = [{**v, "gender": v.get("gender") or gender} if isinstance(v, dict) else v
+                         for v in incoming_variants]
     existing_variants = []
     if existing_shoe:
         existing_variants = existing_shoe.get("size_variants") or existing_shoe.get("variants") or []
@@ -197,7 +201,10 @@ def _build_update(shoe: dict, existing_shoe: Optional[dict], timestamp: datetime
 def canonicalize(shoe: dict) -> dict:
     """Listing with canonical brand/display model/merge key; the raw name is kept as an alias."""
     ident = identify(shoe.get("brand"), shoe.get("model"))
-    return {**shoe, **ident, "raw_model": (shoe.get("model") or "").strip()}
+    explicit = (shoe.get("colorway") or "").strip()
+    raw = (shoe.get("model") or "").strip()
+    return {**shoe, **ident, "colorway": explicit or ident["colorway"],
+            "raw_model": f"{raw} {explicit}".strip() if explicit else raw}
 
 
 def _find_existing(collection, shoe: dict) -> Optional[dict]:
@@ -213,6 +220,12 @@ def add_shoes_to_db(shoes, collection, timestamp: Optional[datetime] = None) -> 
     timestamp = timestamp or datetime.now(timezone.utc)
     listings = [canonicalize(classify(s)) for s in shoes if (s.get("model") or "").strip() and is_shoe(s)]
     written = 0
+    colorway_entries: dict = {}
+    for listing in listings:
+        from colorways import entry_from_listing
+        entry = entry_from_listing(listing, timestamp)
+        if entry:
+            colorway_entries.setdefault(listing["model_key"], []).append(entry)
     for shoe in dedupe_batch(listings):
         existing_shoe = _find_existing(collection, shoe)
         if existing_shoe is not None:
@@ -223,4 +236,14 @@ def add_shoes_to_db(shoes, collection, timestamp: Optional[datetime] = None) -> 
         else:
             collection.update_one(query, update)
         written += 1
+    _store_colorways(collection, colorway_entries)
     return written
+
+
+def _store_colorways(collection, entries_by_key: dict) -> None:
+    from colorways import merge_colorways
+    for key, entries in entries_by_key.items():
+        doc = collection.find_one({"model_key": key}, {"_id": 1, "colorways": 1})
+        if doc:
+            collection.update_one({"_id": doc["_id"]},
+                                  {"$set": {"colorways": merge_colorways(doc.get("colorways"), entries)}})

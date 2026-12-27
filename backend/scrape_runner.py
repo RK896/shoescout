@@ -38,6 +38,7 @@ def run_post_scrape(db):
     collection = db["shoes"]
     _step("Hidden non-shoes", maintenance.hide_non_shoes, collection)
     _step("Merged duplicate shoes", maintenance.merge_duplicate_shoes, db)
+    _step("Colorways rebuilt from merge backups", maintenance.backfill_colorways_from_backups, db)
     _step("Stale retailer sweep", maintenance.sweep_stale_retailers, collection)
     _step("Embedded new shoes", backfill_missing_embeddings, db)
     _step("Derived price fields", maintenance.refresh_derived_fields, collection)
@@ -76,6 +77,8 @@ def run_all_scrapers():
         ("REI", "scraper.rei", "scrape_rei"),
         ("ON Running", "scraper.on_running", "scrape_on"),
         ("Altra", "scraper.altra", "scrape_altra"),
+        ("6pm", "scraper.sixpm", "scrape_sixpm"),
+        ("Shoebacca", "scraper.shoebacca", "scrape_shoebacca"),
         # Selenium-based scrapers
         ("Nike", "scraper.nike", "scrape_nike"),
         ("New Balance", "scraper.newbalance", "scrape_newbalance"),

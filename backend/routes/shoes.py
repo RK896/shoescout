@@ -87,13 +87,14 @@ def get_shoes(
     max_price: Optional[float] = Query(None, ge=0),
     min_discount: Optional[float] = Query(None, ge=0, le=100),
     all_time_low: bool = Query(False),
+    color: Optional[str] = Query(None, max_length=120, description="Color buckets, comma-separated"),
     sort: str = Query("featured", pattern="^(" + "|".join(SORTS) + ")$"),
 ):
     """Paginated catalog; every filter and sort runs in Mongo."""
     filters = CatalogFilters.from_dict({
         "brand": brand, "retailer": retailer, "gender": gender, "category": category,
         "size": size, "width": width, "min_price": min_price, "max_price": max_price,
-        "min_discount": min_discount, "all_time_low": all_time_low,
+        "min_discount": min_discount, "all_time_low": all_time_low, "color": color,
     })
     collection = db.get_collection()
     query = build_query(filters)
@@ -114,8 +115,10 @@ def get_shoe(model: str = Query(..., min_length=1, max_length=200)):
     doc = db.get_collection().find_one({"model": model}, LIST_PROJECTION)
     if not doc:
         raise HTTPException(status_code=404, detail="Shoe not found")
+    colorways = (db.get_collection().find_one({"model": model}, {"_id": 0, "colorways": 1}) or {}).get("colorways") or []
     review_doc = db.get_db()["reviews"].find_one({"shoe_model": model}, {"_id": 0, "reviews.post_url": 1})
-    return {**prepare_shoe_response(doc), "review_count": len((review_doc or {}).get("reviews") or [])}
+    return {**prepare_shoe_response(doc), "colorways": colorways,
+            "review_count": len((review_doc or {}).get("reviews") or [])}
 
 
 @router.get("/search")

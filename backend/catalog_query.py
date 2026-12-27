@@ -41,6 +41,7 @@ class CatalogFilters:
     max_price: Optional[float] = None
     min_discount: Optional[float] = None
     all_time_low: bool = False
+    colors: tuple = ()
 
     @classmethod
     def from_dict(cls, values: dict) -> "CatalogFilters":
@@ -56,6 +57,7 @@ class CatalogFilters:
             max_price=values.get("max_price"),
             min_discount=values.get("min_discount"),
             all_time_low=bool(values.get("all_time_low")),
+            colors=tuple(c.lower() for c in split_list(values.get("color"))),
         )
 
 
@@ -77,7 +79,10 @@ def build_query(filters: CatalogFilters) -> dict:
     if genders:
         query["genders"] = {"$in": genders}
     if filters.size:
-        query["size_keys"] = normalize_size(filters.size)
+        size = normalize_size(filters.size)
+        prefix = {"mens": "m", "womens": "w"}.get((filters.gender or "").lower())
+        # With a gender chosen, a men's 10 must not match a women's 10.
+        query["size_keys"] = {"$in": [f"{prefix}:{size}", f"u:{size}", f"?:{size}"]} if prefix else size
     if filters.width:
         query["width_keys"] = normalize_width(filters.width)
 
@@ -92,6 +97,8 @@ def build_query(filters: CatalogFilters) -> dict:
         query["discount_pct"] = {"$gte": filters.min_discount}
     if filters.all_time_low:
         query["is_all_time_low"] = True
+    if filters.colors:
+        query["color_keys"] = {"$in": list(filters.colors)}
     return query
 
 

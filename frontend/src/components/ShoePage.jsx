@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch, errorMessage } from "../lib/api";
+import { SWATCH } from "../lib/catalog";
 import { EMAIL_FEATURES } from "../lib/features";
 import { money, SITE_NAME } from "../lib/format";
 import PriceAlertModal from "./PriceAlertModal";
@@ -93,6 +94,35 @@ function SimilarShoes({ model, onSelect }) {
   );
 }
 
+/** Every colorway we've seen, cheapest first, each linking to its own cheapest listing. */
+function Colorways({ colorways }) {
+  const [showAll, setShowAll] = useState(false);
+  if (!colorways?.length) return null;
+  const visible = showAll ? colorways : colorways.slice(0, 8);
+  return (
+    <div className="colorways">
+      <h4>{colorways.length} colorway{colorways.length > 1 ? "s" : ""}</h4>
+      <div className="colorway-grid">
+        {visible.map((c) => (
+          <a key={c.name} className="colorway" href={c.link || undefined} target="_blank" rel="noopener noreferrer sponsored">
+            <ShoeImage src={c.image} alt={c.name} width={120} height={80} />
+            <span className="colorway-name">
+              {(c.colors || []).map((k) => <i key={k} style={{ background: SWATCH[k] }} />)}
+              {c.name}
+            </span>
+            {c.price_value ? <span className="colorway-price">{money(c.price_value)}{c.retailer ? ` · ${c.retailer}` : ""}</span> : null}
+          </a>
+        ))}
+      </div>
+      {colorways.length > 8 && (
+        <button className="secondary-btn" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show fewer" : `Show all ${colorways.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function CopyLinkButton() {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -109,8 +139,9 @@ function CopyLinkButton() {
 
 /** Full shoe view at /shoe/:model. Uses the card we already have, else fetches /shoe. */
 export default function ShoePage({ model, initialShoe, onClose, onSelect, onAskAi, isSaved, onSaveToggle, votes }) {
-  const fetched = useJson(initialShoe ? null : `/shoe?model=${encodeURIComponent(model)}`);
-  const shoe = initialShoe || fetched.data;
+  const fetched = useJson(`/shoe?model=${encodeURIComponent(model)}`);
+  const shoe = fetched.data || initialShoe;
+  const colorwayData = fetched.data?.colorways;
   const [showAlert, setShowAlert] = useState(false);
 
   useEffect(() => {
@@ -157,6 +188,7 @@ export default function ShoePage({ model, initialShoe, onClose, onSelect, onAskA
                 </button>
                 <CopyLinkButton />
               </div>
+              <Colorways colorways={colorwayData} />
               <PriceHistoryChart shoe={shoe} />
             </div>
           </div>

@@ -147,13 +147,49 @@ def _drop_colorway(tokens: list) -> list:
     return tokens
 
 
-def clean_name(brand: str, model: str) -> str:
-    """Model name without brand, gender, suffix noise, width or colorway."""
+def _split(brand: str, model: str) -> tuple:
     text = _NOISE.sub(" ", model or "")
     text = _strip_brand(text, brand)
     text = re.sub(r"\s+", " ", text).strip(" -–,|")
-    tokens = _drop_colorway(text.split())
-    return " ".join(tokens).strip(" -–,|") or (model or "").strip()
+    tokens = text.split()
+    kept = _drop_colorway(tokens)
+    name = " ".join(kept).strip(" -–,|") or (model or "").strip()
+    colorway = " ".join(tokens[len(kept):]).strip(" -–,|") if tokens[:len(kept)] == kept else ""
+    return name, colorway
+
+
+def clean_name(brand: str, model: str) -> str:
+    """Model name without brand, gender, suffix noise, width or colorway."""
+    return _split(brand, model)[0]
+
+
+# Color words -> filter buckets shown in the UI.
+COLOR_BUCKETS = {
+    "black": "black", "charcoal": "black", "graphite": "black", "onyx": "black", "ebony": "black", "obsidian": "black",
+    "white": "white", "ivory": "white", "cream": "white", "coconut": "white", "alabaster": "white", "snow": "white",
+    "grey": "grey", "gray": "grey", "silver": "grey", "steel": "grey", "concrete": "grey", "pewter": "grey", "ash": "grey",
+    "blue": "blue", "navy": "blue", "aqua": "blue", "cobalt": "blue", "indigo": "blue", "ultramarine": "blue",
+    "sky": "blue", "azure": "blue", "denim": "blue",
+    "red": "red", "burgundy": "red", "maroon": "red", "crimson": "red", "cherry": "red", "berry": "red",
+    "green": "green", "olive": "green", "lime": "green", "mint": "green", "teal": "green", "moss": "green",
+    "sage": "green", "volt": "green", "forest": "green", "jade": "green",
+    "orange": "orange", "tangerine": "orange", "rust": "orange", "copper": "orange", "coral": "orange",
+    "cantaloupe": "orange", "apricot": "orange",
+    "yellow": "yellow", "gold": "yellow", "citron": "yellow", "lemon": "yellow", "yuzu": "yellow", "sun": "yellow",
+    "pink": "pink", "rose": "pink", "peach": "pink", "magenta": "pink", "fuchsia": "pink", "morganite": "pink",
+    "purple": "purple", "lilac": "purple", "lavender": "purple", "violet": "purple", "plum": "purple", "mauve": "purple",
+    "taro": "purple",
+    "brown": "brown", "beige": "brown", "tan": "brown", "khaki": "brown", "sand": "brown", "oatmeal": "brown",
+    "mocha": "brown", "taupe": "brown", "bronze": "brown", "biscuit": "brown",
+}
+COLOR_ORDER = ["black", "white", "grey", "blue", "red", "green", "orange", "yellow", "pink", "purple", "brown"]
+
+
+def color_buckets(colorway: str) -> list:
+    """['black', 'blue'] for 'Black/Aegean Blue', in display order."""
+    words = re.findall(r"[a-z]+", (colorway or "").lower())
+    found = {COLOR_BUCKETS[w] for w in words if w in COLOR_BUCKETS}
+    return [c for c in COLOR_ORDER if c in found]
 
 
 def merge_key(brand: str, name: str) -> str:
@@ -168,6 +204,6 @@ def merge_key(brand: str, name: str) -> str:
 def identify(brand: Optional[str], model: Optional[str]) -> dict:
     """{brand, model (display), model_key} for a raw listing."""
     canonical = canonical_brand(brand, model) or (brand or "").strip()
-    name = clean_name(canonical, model or "")
+    name, colorway = _split(canonical, model or "")
     display = f"{canonical} {name}".strip() if canonical else name
-    return {"brand": canonical, "model": display, "model_key": merge_key(canonical, name)}
+    return {"brand": canonical, "model": display, "model_key": merge_key(canonical, name), "colorway": colorway}

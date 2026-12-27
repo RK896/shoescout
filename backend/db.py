@@ -42,7 +42,8 @@ def _create(collection, keys, **options) -> None:
 def ensure_indexes(database) -> None:
     shoes = database["shoes"]
     _create(shoes, [("model", ASCENDING)], unique=True)
-    for field in ("brand", "best_price", "discount_pct", "retailers.retailer", "size_keys", "gender", "category"):
+    for field in ("brand", "best_price", "discount_pct", "retailers.retailer", "size_keys", "genders", "category",
+                  "color_keys"):
         _create(shoes, [(field, ASCENDING)])
 
     alerts = database["alerts"]

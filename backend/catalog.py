@@ -24,7 +24,7 @@ DISPLAY_DISCOUNT_PCT = 5.0
 STALE_RETAILER_DAYS = 7
 
 # Fields the browser never needs.
-HEAVY_FIELDS = ("price_history", "embeddings", "size_variants", "variants")
+HEAVY_FIELDS = ("price_history", "embeddings", "size_variants", "variants", "colorways", "aliases", "merged_from")
 LIST_PROJECTION = {"_id": 0, **{field: 0 for field in HEAVY_FIELDS}}
 
 
@@ -244,6 +244,26 @@ def buy_signal(best_price, typical_price, is_all_time_low, drops_180d, days_sinc
     return {"verdict": "fair", "reason": f"Close to its typical ${typical_price:.0f}."}
 
 
+_GENDER_PREFIX = {"Men": "m", "Women": "w", "Unisex": "u"}
+
+
+def gendered_size_keys(shoe: dict) -> list:
+    """'m:10', 'w:8.5', 'u:9', '?:11' (gender unknown) for in-stock variants."""
+    keys = set()
+    for variant in iter_variants(shoe):
+        if variant.get("available") is False:
+            continue
+        size = normalize_size(variant.get("size"))
+        if size:
+            keys.add(f"{_GENDER_PREFIX.get(variant.get('gender'), '?')}:{size}")
+    return sorted(keys)
+
+
+def _color_keys(colorways) -> list:
+    from colorways import color_keys
+    return color_keys(colorways)
+
+
 def derive_fields(shoe: dict, now: Optional[datetime] = None) -> dict:
     """Everything the catalog shows about price, computed from stored history."""
     now = now or datetime.now(timezone.utc)
@@ -285,7 +305,9 @@ def derive_fields(shoe: dict, now: Optional[datetime] = None) -> dict:
         "retailer_count": len(shoe.get("retailers") or []),
         "available_sizes": sizes,
         "available_widths": widths,
-        "size_keys": sorted({normalize_size(s) for s in sizes if normalize_size(s)}),
+        "size_keys": sorted({normalize_size(s) for s in sizes if normalize_size(s)} | set(gendered_size_keys(shoe))),
+        "color_keys": _color_keys(shoe.get("colorways")),
+        "colorway_count": len(shoe.get("colorways") or []),
         "width_keys": sorted({normalize_width(w) for w in widths}),
         "derived_at": now,
     }

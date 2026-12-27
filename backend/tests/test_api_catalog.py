@@ -151,3 +151,18 @@ def test_text_fallback_relaxes_to_any_word(catalog):
     with patch.object(embeddings, "encode_query_via_api", return_value=None):
         body = client.get("/search", params={"q": "speedgoat zzzz"}).json()
     assert [s["model"] for s in body["shoes"]] == ["HOKA Speedgoat 6"]
+
+
+def test_size_filter_respects_gender_of_the_variant(mongo):
+    from maintenance import refresh_derived_fields
+    mongo["shoes"].insert_one({**make_shoe("Saucony Triumph 24", "Saucony"), "genders": ["Men", "Women"],
+        "size_variants": [{"size": "10", "gender": "Men", "available": True},
+                          {"size": "8", "gender": "Women", "available": True},
+                          {"size": "11", "gender": "Women", "available": False}]})
+    refresh_derived_fields(mongo["shoes"], now=NOW)
+    def models(**params):
+        return [s["model"] for s in client.get("/shoes", params=params).json()["shoes"]]
+    assert models(size="10") == ["Saucony Triumph 24"]
+    assert models(size="10", gender="mens") == ["Saucony Triumph 24"]
+    assert models(size="10", gender="womens") == []
+    assert models(size="8", gender="womens") == ["Saucony Triumph 24"]

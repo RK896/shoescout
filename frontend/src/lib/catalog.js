@@ -3,7 +3,7 @@
  * @typedef {{
  *   brands: string[], retailers: string[], gender: string|null, category: string|null,
  *   size: string, width: string, minDiscount: number, priceRange: [number, number],
- *   allTimeLow: boolean, sort: string
+ *   allTimeLow: boolean, colors: string[], sort: string
  * }} Filters
  */
 
@@ -23,6 +23,22 @@ export const SIZE_OPTIONS = Array.from({ length: 23 }, (_, i) => {
   return Number.isInteger(size) ? String(size) : size.toFixed(1);
 });
 
+/** Color filter buckets (match backend identity.COLOR_ORDER) with swatch fills. */
+export const COLOR_OPTIONS = [
+  { value: "black", label: "Black", swatch: "#1f1c18" },
+  { value: "white", label: "White", swatch: "#fbf8f2" },
+  { value: "grey", label: "Grey", swatch: "#9a958d" },
+  { value: "blue", label: "Blue", swatch: "#3b6ea5" },
+  { value: "red", label: "Red", swatch: "#c23b2b" },
+  { value: "green", label: "Green", swatch: "#3f7d4e" },
+  { value: "orange", label: "Orange", swatch: "#e07b2e" },
+  { value: "yellow", label: "Yellow", swatch: "#e2c13a" },
+  { value: "pink", label: "Pink", swatch: "#e48aa6" },
+  { value: "purple", label: "Purple", swatch: "#7d5a9a" },
+  { value: "brown", label: "Brown / tan", swatch: "#a07a52" },
+];
+export const SWATCH = Object.fromEntries(COLOR_OPTIONS.map((c) => [c.value, c.swatch]));
+
 export const WIDTH_OPTIONS = [
   { value: "", label: "Any" },
   { value: "narrow", label: "Narrow" },
@@ -41,6 +57,7 @@ export const EMPTY_FILTERS = Object.freeze({
   minDiscount: 0,
   priceRange: [0, PRICE_CEILING],
   allTimeLow: false,
+  colors: [],
   sort: "featured",
 });
 
@@ -57,6 +74,7 @@ export function catalogQuery(filters, page = 1) {
   if (filters.priceRange[0] > 0) params.set("min_price", String(filters.priceRange[0]));
   if (filters.priceRange[1] < PRICE_CEILING) params.set("max_price", String(filters.priceRange[1]));
   if (filters.allTimeLow) params.set("all_time_low", "true");
+  if (filters.colors?.length) params.set("color", filters.colors.join(","));
   return params.toString();
 }
 
@@ -72,7 +90,8 @@ export function hasActiveFilters(filters) {
     filters.minDiscount > 0 ||
     filters.priceRange[0] > 0 ||
     filters.priceRange[1] < PRICE_CEILING ||
-    filters.allTimeLow
+    filters.allTimeLow ||
+    (filters.colors?.length ?? 0) > 0
   );
 }
 

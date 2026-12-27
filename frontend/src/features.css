@@ -440,3 +440,47 @@ a.reviews-toggle-button { text-align: center; text-decoration: none; display: in
   .nav-link { padding: 0.6rem 0.65rem; font-size: 0.85rem; }
   .nav-link::after { left: 0.65rem; right: 0.65rem; }
 }
+
+/* ---------- colors ---------- */
+.color-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; }
+.color-swatch {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--swatch);
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12), 0 1px 0 #fff;
+  transition: transform 0.15s var(--ease-spring);
+}
+.color-swatch:hover { transform: scale(1.08); }
+.color-swatch--on { outline: 2px solid var(--clay); outline-offset: 2px; }
+
+.card-colors { display: inline-flex; align-items: center; gap: 0.15rem; margin-left: auto; font-size: 0.72rem; color: var(--ink-faint); }
+.card-colors i, .colorway-name i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(31, 28, 24, 0.2);
+}
+.card-colors span { margin-left: 0.25rem; }
+
+.colorways { margin: 0.5rem 0.5rem 1rem; }
+.colorways h4 { font-family: var(--font-display); margin-bottom: 0.5rem; }
+.colorway-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 0.5rem; margin-bottom: 0.6rem; }
+.colorway {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.75rem;
+  box-shadow: 0 2px 0 var(--line-strong);
+}
+.colorway:hover { background: #fff; }
+.colorway .shoe-img-tray { height: 70px; padding: 0.2rem; }
+.colorway-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; line-height: 1.25; }
+.colorway-price { font-family: var(--font-mono); font-weight: 600; color: var(--ink-soft); }
