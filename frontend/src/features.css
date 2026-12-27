@@ -1,0 +1,337 @@
+/* ============================================================
+   Feature styles layered on the cardstock system (App.css tokens).
+   Cards v2, deal badges, sparklines, shoe page, chat cards,
+   Deal Hunter, Shoe Galaxy, stats bar.
+   ============================================================ */
+
+/* ---------- shared bits ---------- */
+.secondary-btn,
+.nav-pill {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font: 600 0.85rem var(--font-body);
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  box-shadow: var(--highlight), 0 2px 0 var(--line-strong), var(--lift-1);
+  transition: transform 0.12s var(--ease-out), box-shadow 0.12s var(--ease-out), background 0.2s;
+}
+.secondary-btn:hover, .nav-pill:hover { background: #fff; }
+.secondary-btn:active, .nav-pill:active { transform: translateY(2px); box-shadow: var(--well); }
+
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--clay-deep);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+a.reviews-toggle-button { text-align: center; text-decoration: none; display: inline-block; }
+
+.card-chip {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  margin: 0 0.25rem 0.2rem 0;
+  border-radius: 999px;
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  font: 600 0.72rem var(--font-body);
+  text-transform: capitalize;
+}
+
+.eyebrow {
+  font: 700 0.75rem var(--font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--clay);
+  margin-bottom: 0.4rem;
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  margin-bottom: 0.75rem;
+  font-variation-settings: "SOFT" 100, "opsz" 144;
+}
+
+.page-lede { color: var(--ink-soft); max-width: 62ch; margin-bottom: 1.5rem; font-size: 1.05rem; }
+
+.error-boundary {
+  margin: 2rem auto;
+  max-width: 420px;
+  text-align: center;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.error-boundary p { margin-bottom: 1rem; color: var(--ink-soft); }
+
+/* ---------- header ---------- */
+.site-title-link { color: inherit; text-decoration: none; }
+
+.stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 1.1rem;
+  margin: 0.4rem auto 1rem;
+  font: 500 0.82rem var(--font-body);
+  color: var(--ink-faint);
+}
+.stats-bar > span + span::before { content: "·"; margin-right: 1.1rem; color: var(--line-strong); }
+.price-index { display: inline-flex; align-items: center; gap: 0.45rem; }
+.price-index strong { font-family: var(--font-mono); font-weight: 600; }
+.index-down { color: var(--moss); }
+.index-up { color: var(--clay-deep); }
+
+.header-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 1.1rem; }
+
+.understood {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin: -0.4rem 0 0.8rem;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
+}
+.understood .card-chip { margin: 0; background: var(--clay-tint); color: var(--clay-deep); }
+.understood-text { font-style: italic; }
+
+/* ---------- cards v2 ---------- */
+.card-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 0.5rem;
+}
+.card-topline .compare-checkbox { position: static; }
+
+.save-toggle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--clay);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--highlight), 0 2px 0 var(--line-strong);
+  transition: transform 0.15s var(--ease-spring);
+}
+.save-toggle:active { transform: scale(0.9); }
+.save-toggle--on { background: var(--clay-tint); border-color: var(--clay); }
+
+.card-link { color: inherit; text-decoration: none; display: block; }
+.card-link:focus-visible h2 { text-decoration: underline; }
+
+.card-brand-row { display: flex; align-items: center; gap: 0.4rem; }
+.card-brand-row .card-chip { margin: 0; }
+
+.card-price-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.1rem 0.5rem 0.45rem;
+}
+.card-best-price {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.card-best-retailer { display: block; font-size: 0.75rem; color: var(--ink-faint); margin-top: 0.2rem; }
+
+.sparkline polyline { stroke: var(--ink-faint); }
+.sparkline--down polyline { stroke: var(--moss); }
+.sparkline--up polyline { stroke: var(--clay); }
+
+.deal-badges { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0.5rem 0.5rem; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font: 700 0.72rem var(--font-body);
+  letter-spacing: 0.01em;
+}
+.badge--atl { background: var(--moss); color: #fff; box-shadow: 0 2px 0 var(--moss-deep); }
+.badge--discount { background: var(--moss-tint); color: var(--moss-deep); }
+.badge--verdict { cursor: help; }
+.badge--buy { background: var(--moss-tint); color: var(--moss-deep); }
+.badge--wait { background: #f6ecd2; color: #7a5a12; }
+.badge--fair { background: var(--paper-deep); color: var(--ink-soft); }
+
+.review-stats-line { font-size: 0.8rem; color: var(--ink-soft); }
+
+.saved-change { font: 600 0.8rem var(--font-mono); }
+.saved-change--down { color: var(--moss); }
+.saved-change--up { color: var(--clay-deep); }
+
+.retailer-list li .retailer-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.retailer-checked { font-size: 0.68rem; color: var(--ink-faint); }
+.retailer-list .retailer-more { justify-content: flex-start; color: var(--ink-faint); font-size: 0.78rem; }
+
+/* ---------- shoe page ---------- */
+.shoe-page-status { padding: 3rem; grid-column: 1 / -1; }
+.shoe-page-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0.5rem 0.75rem; }
+.shoe-page-actions .alert-toggle-button { flex: 0 1 auto; padding: 0.55rem 0.9rem; }
+.lifespan-line, .sizes-line { font-size: 0.82rem; color: var(--ink-soft); }
+.review-meta { font: 600 0.75rem var(--font-body); color: var(--ochre); margin: 0.2rem 0; }
+.similar-shoe-card { font: inherit; color: inherit; text-align: left; }
+
+.buy-verdict {
+  margin: 0.2rem 0 0.6rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  background: var(--paper-deep);
+}
+.buy-verdict--buy { background: var(--moss-tint); color: var(--moss-deep); }
+.buy-verdict--wait { background: #f6ecd2; color: #7a5a12; }
+
+.chart-ref line { stroke-width: 1; stroke-dasharray: 4 3; }
+.chart-ref text { font: 600 8.5px var(--font-body); }
+.chart-ref--low line { stroke: var(--moss); }
+.chart-ref--low text { fill: var(--moss-deep); }
+.chart-ref--typical line { stroke: var(--ink-faint); }
+.chart-ref--typical text { fill: var(--ink-soft); }
+
+.price-history-section--loading {
+  min-height: 160px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--paper-deep), var(--paper), var(--paper-deep));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* ---------- filters ---------- */
+.filter-row { display: flex; gap: 0.5rem; }
+.filter-row .sort-select { flex: 1; min-width: 0; }
+
+/* ---------- alerts ---------- */
+.alert-fineprint { font-size: 0.75rem; color: var(--ink-faint); text-align: center; }
+.compare-price--best { color: var(--moss); }
+
+/* ---------- chat ---------- */
+.chat-shoes { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
+.chat-shoe {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--line-strong);
+}
+.chat-shoe:hover { background: #fff; }
+.chat-shoe .shoe-img-tray { height: 44px; padding: 0; }
+.chat-shoe-name { font-weight: 600; font-size: 0.82rem; line-height: 1.25; }
+.chat-shoe-price { font: 600 0.85rem var(--font-mono); }
+.chat-starters { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.25rem 0; }
+.chat-starters .suggestion-chip { font-size: 0.78rem; }
+
+/* ---------- Deal Hunter ---------- */
+.hunter-page, .galaxy-page {
+  position: relative;
+  z-index: 1;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 4rem;
+}
+.hunter-page { max-width: 720px; }
+.hunter-page .legal-back, .galaxy-page .legal-back { padding: 0.5rem 0.9rem; margin-bottom: 1.25rem; }
+.hunter-form {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--highlight), var(--lift-2);
+}
+.hunter-brief { resize: vertical; min-height: 84px; font-family: var(--font-body); }
+.hunter-form .understood { justify-content: flex-start; margin: 0; }
+.hunter-preview h4 { font-family: var(--font-display); margin-bottom: 0.6rem; }
+
+/* ---------- Shoe Galaxy ---------- */
+.galaxy-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.galaxy-search { max-width: 340px; margin: 0; }
+.galaxy-legend { display: flex; flex-wrap: wrap; gap: 0.9rem; font-size: 0.82rem; color: var(--ink-soft); }
+.galaxy-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+  vertical-align: -1px;
+}
+.galaxy-legend .legend-ring { border: 1.75px solid var(--ink); background: var(--card); }
+.galaxy-canvas {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--well);
+  overflow: hidden;
+}
+.galaxy-canvas svg { display: block; width: 100%; height: auto; }
+.galaxy-canvas--loading { aspect-ratio: 800 / 520; }
+.galaxy-point { cursor: pointer; transition: opacity 0.25s; }
+.galaxy-point:hover circle:last-child { stroke: var(--ink); stroke-width: 2; }
+.galaxy-tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--ink);
+  color: var(--card);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--lift-2);
+}
+.galaxy-tooltip span { color: rgba(255, 253, 249, 0.75); }
+.galaxy-list { margin-top: 1rem; }
+.data-table { width: 100%; margin-top: 0.75rem; border-collapse: collapse; font-size: 0.85rem; }
+.data-table th, .data-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; }
+.data-table th { font-weight: 700; color: var(--ink-soft); }
+
+@media (max-width: 600px) {
+  .stats-bar > span + span::before { display: none; }
+  .card-best-price { font-size: 1.45rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .price-history-section--loading { animation: none; }
+  .save-toggle, .galaxy-point { transition: none; }
+}
