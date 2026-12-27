@@ -39,3 +39,4 @@ walkthrough.md
 task.md
 .pytest_cache/
 !.env.example
+.coverage

@@ -11,19 +11,51 @@ Scrapers:
 import os
 import importlib
 from datetime import datetime, timezone
-from pymongo import MongoClient
-from pymongo.server_api import ServerApi
+import sys
 from dotenv import load_dotenv
-
-from ingest import add_shoes_to_db
 
 load_dotenv()
 
+from db import get_db  # noqa: E402
+from ingest import add_shoes_to_db  # noqa: E402
+
+
+def _step(name, func, *args):
+    """Run one post-scrape step; a failure is logged and never stops the others."""
+    try:
+        print(f"{name}: {func(*args)}")
+    except Exception as e:
+        print(f"{name} failed (non-fatal): {e}")
+
+
+def run_post_scrape(db):
+    """Everything that turns raw listings into the catalog the site shows."""
+    import maintenance
+    from alerts import check_and_fire_alerts
+    from embeddings import backfill_missing_embeddings
+    from hunts import run_hunts
+
+    collection = db["shoes"]
+    _step("Stale retailer sweep", maintenance.sweep_stale_retailers, collection)
+    _step("Embedded new shoes", backfill_missing_embeddings, db)
+    _step("Derived price fields", maintenance.refresh_derived_fields, collection)
+    _step("Review stats", maintenance.refresh_review_stats, db)
+    _step("Price index", lambda: maintenance.compute_price_index(db)["change_30d"])
+    _step("Galaxy points", maintenance.compute_galaxy, db)
+    _step("Legacy alerts migrated", maintenance.migrate_legacy_alerts, db)
+    _step("Alerts fired", check_and_fire_alerts, db)
+    _step("Deal Hunter emails", run_hunts, db, _hunt_search)
+
+
+def _hunt_search(text, filters):
+    from catalog import prepare_shoe_list
+    from routes.shoes import search_catalog
+    docs, _, _ = search_catalog(text, filters, limit=20)
+    return prepare_shoe_list(docs)
+
 
 def run_all_scrapers():
-    uri = os.getenv("MONGO_URI")
-    client = MongoClient(uri, server_api=ServerApi('1'))
-    db = client["shoe_scout"]
+    db = get_db()
     collection = db["shoes"]
 
     all_shoes = []
@@ -83,22 +115,12 @@ def run_all_scrapers():
 
     add_shoes_to_db(all_shoes, collection)
     print(f"\nTotal scraped: {len(all_shoes)} shoes stored/updated in MongoDB")
-
-    try:
-        from embeddings import backfill_missing_embeddings
-        print(f"Embedded {backfill_missing_embeddings(db)} new shoes")
-    except Exception as e:
-        print(f"Embedding backfill failed (non-fatal): {e}")
-
-    # Check price alerts and fire emails
-    try:
-        from alerts import check_and_fire_alerts
-        check_and_fire_alerts(db)
-    except Exception as e:
-        print(f"Alert check failed (non-fatal): {e}")
-
+    run_post_scrape(db)
     return len(all_shoes)
 
 
 if __name__ == "__main__":
-    run_all_scrapers()
+    if "--post-only" in sys.argv:
+        run_post_scrape(get_db())
+    else:
+        run_all_scrapers()

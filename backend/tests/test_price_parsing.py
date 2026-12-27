@@ -1,5 +1,5 @@
 import pytest
-from main import parse_price
+from ingest import parse_price
 
 def test_parse_simple_price():
     assert parse_price("$129.99") == 129.99

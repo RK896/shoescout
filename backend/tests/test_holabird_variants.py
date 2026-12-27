@@ -1,5 +1,5 @@
 from scraper.holabird import HolabirdProduct, ShoeVariant
-from main import _shoe_matches_variant_filters
+from catalog import matches_variant_filters as _shoe_matches_variant_filters
 
 
 def test_holabird_product_to_dict_exports_variant_metadata():

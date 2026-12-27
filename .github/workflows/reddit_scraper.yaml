@@ -42,6 +42,10 @@ jobs:
         run: |
           python3 scraper/reddit_scraper.py
 
+      - name: Enrich reviews (sentiment, mileage, fit) and refresh stats
+        working-directory: ./backend
+        run: python3 enrich_reviews.py
+
       - name: Open an issue on failure
         if: failure()
         env:

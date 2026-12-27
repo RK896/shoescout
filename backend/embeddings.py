@@ -132,7 +132,8 @@ def _review_text(reviews_doc) -> str:
 def backfill_missing_embeddings(db) -> int:
     """Embed every shoe that has no embedding yet. Returns how many were written."""
     projection = {"_id": 0, "model": 1, "brand": 1, "retailers": 1}
-    shoes = list(db["shoes"].find({"embeddings": {"$exists": False}}, projection))
+    # {"embeddings": None} matches both missing and null (null = invalidated by new reviews).
+    shoes = list(db["shoes"].find({"embeddings": None}, projection))
     if not shoes:
         return 0
 
@@ -149,18 +150,3 @@ def backfill_missing_embeddings(db) -> int:
     for shoe, vector in zip(shoes, vectors):
         db["shoes"].update_one({"model": shoe["model"]}, {"$set": {"embeddings": vector}})
     return len(vectors)
-
-
-# ---------------------------------------------------------------------------
-# Kept for import compatibility — no-ops since we dropped local model
-# ---------------------------------------------------------------------------
-
-model = None  # no local model
-
-
-def generate_embeddings(shoe_dict, review_text=None):
-    raise ImportError("Local sentence-transformers removed. Use encode_batch_via_api instead.")
-
-
-def generate_embeddings_batch(shoe_dicts, reviews_by_model=None):
-    raise ImportError("Local sentence-transformers removed. Use encode_batch_via_api instead.")

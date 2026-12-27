@@ -9,12 +9,14 @@ Rules:
   (sale prices must expire). Duplicates of the same model+retailer inside a
   single batch collapse to the lowest price first.
 - Every write appends a capped price_history snapshot.
-- gender/category are stored on insert and backfilled on existing docs that
-  lack them.
+- gender/category are normalized or inferred (classify.py), stored on insert
+  and backfilled on existing docs that lack them.
 """
 import re
 from datetime import datetime, timezone
 from typing import Optional
+
+from classify import classify
 
 MAX_PRICE_HISTORY = 2000
 _PRICE_PATTERN = re.compile(r"\d+\.?\d*")
@@ -183,7 +185,7 @@ def add_shoes_to_db(shoes, collection, timestamp: Optional[datetime] = None) -> 
     """Upsert scraped shoes into the shoes collection. Returns the number written."""
     timestamp = timestamp or datetime.now(timezone.utc)
     written = 0
-    for shoe in dedupe_batch(shoes):
+    for shoe in dedupe_batch([classify(s) for s in shoes]):
         existing_shoe = collection.find_one({"model": shoe["model"]})
         query, update, upsert = _build_update(shoe, existing_shoe, timestamp)
         if upsert:

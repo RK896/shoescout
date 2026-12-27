@@ -19,7 +19,7 @@ def test_backfill_writes_embeddings_only_for_missing_shoes():
         written = embeddings.backfill_missing_embeddings(db)
 
     assert written == 1
-    assert db["shoes"].find.call_args[0][0] == {"embeddings": {"$exists": False}}
+    assert db["shoes"].find.call_args[0][0] == {"embeddings": None}
     assert "bouncy" in encode.call_args[0][0][0]
     db["shoes"].update_one.assert_called_once_with({"model": "Pegasus"}, {"$set": {"embeddings": [0.1, 0.2]}})
 

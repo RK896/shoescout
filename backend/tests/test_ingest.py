@@ -33,7 +33,7 @@ def test_new_shoe_persists_gender_and_category():
     ingest.add_shoes_to_db([_shoe(gender="Women's", category="trail")], collection)
 
     _, update, kwargs = _only_update(collection)
-    assert update["$set"]["gender"] == "Women's"
+    assert update["$set"]["gender"] == "Women"
     assert update["$set"]["category"] == "trail"
     assert kwargs.get("upsert") is True
 
@@ -62,7 +62,7 @@ def test_existing_shoe_backfills_missing_gender_only():
     ingest.add_shoes_to_db([_shoe(gender="Men's", category="trail")], collection)
 
     _, update, _ = _only_update(collection)
-    assert update["$set"]["gender"] == "Men's"
+    assert update["$set"]["gender"] == "Men"
     assert "category" not in update["$set"]
 
 
@@ -95,3 +95,13 @@ def test_skips_blank_model_names():
     ingest.add_shoes_to_db([_shoe(model="  ")], collection)
 
     collection.update_one.assert_not_called()
+
+
+def test_ingest_infers_gender_and_category():
+    import mongomock
+    from ingest import add_shoes_to_db
+    coll = mongomock.MongoClient()["t"]["shoes"]
+    add_shoes_to_db([{"model": "Speedgoat 6", "brand": "HOKA", "price": "$140", "retailer": "R",
+                      "link": "https://r.example/womens-speedgoat-6"}], coll)
+    doc = coll.find_one()
+    assert doc["gender"] == "Women" and doc["category"] == "trail"

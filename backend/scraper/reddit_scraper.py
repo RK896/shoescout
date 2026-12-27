@@ -213,7 +213,10 @@ Answer in valid JSON only (no extra text):
   "is_review": true/false,
   "summary": "1-2 sentence plain-English summary of the person's experience (empty string if not a review)",
   "pros": ["specific strength 1", "specific strength 2"],
-  "cons": ["specific weakness 1", "specific weakness 2"]
+  "cons": ["specific weakness 1", "specific weakness 2"],
+  "sentiment": "positive" | "mixed" | "negative" | null,
+  "miles_reported": integer miles the person says they ran in this shoe, or null,
+  "fit": "runs small" | "true to size" | "runs large" | "narrow" | "wide" | null
 }}
 
 Rules:
@@ -222,7 +225,21 @@ Rules:
 - pros/cons must be SPECIFIC to this shoe (3-9 words each, max 5 each)
 - Do NOT include generic filler like "good shoe" or "I liked it"
 - If is_review is false, set pros/cons to empty arrays and summary to ""
+- miles_reported and fit only when the text states them; never guess
 """
+
+_SENTIMENTS = {"positive", "mixed", "negative"}
+_FITS = {"runs small", "true to size", "runs large", "narrow", "wide"}
+
+
+def _clean_extras(result: dict) -> dict:
+    """Validate the optional review-intelligence fields Claude returns."""
+    miles = result.get("miles_reported")
+    return {
+        "sentiment": result.get("sentiment") if result.get("sentiment") in _SENTIMENTS else None,
+        "miles_reported": int(miles) if isinstance(miles, (int, float)) and 0 < miles < 3000 else None,
+        "fit": result.get("fit") if result.get("fit") in _FITS else None,
+    }
 
 
 def _process_with_claude(text: str, shoe_model: str) -> dict:
@@ -253,10 +270,15 @@ def _process_with_claude(text: str, shoe_model: str) -> dict:
             "summary": str(result.get("summary", ""))[:500],
             "pros": [str(p) for p in result.get("pros", [])[:5]],
             "cons": [str(c) for c in result.get("cons", [])[:5]],
+            **_clean_extras(result),
         }
     except Exception as e:
         print(f"  Claude processing failed ({shoe_model}): {e} — using keyword fallback")
         return _keyword_fallback(text)
+
+
+def _extras_of(result: dict) -> dict:
+    return {key: result.get(key) for key in ("sentiment", "miles_reported", "fit")}
 
 
 def _keyword_fallback(text: str) -> dict:
@@ -318,6 +340,7 @@ def match_and_process_posts(
                     "summary": result["summary"],
                     "pros": result["pros"],
                     "cons": result["cons"],
+                    **_extras_of(result),
                 })
                 seen_urls.add(post_url)
 
@@ -351,6 +374,7 @@ def match_and_process_posts(
                             "summary": result["summary"],
                             "pros": result["pros"],
                             "cons": result["cons"],
+                            **_extras_of(result),
                         })
                         seen_urls.add(curl)
                         break  # one shoe per comment URL
@@ -385,6 +409,9 @@ def store_reviews_in_db(reviews: list[dict], db) -> int:
             "summary":         review["summary"],
             "pros":            review["pros"],
             "cons":            review["cons"],
+            "sentiment":       review.get("sentiment"),
+            "miles_reported":  review.get("miles_reported"),
+            "fit":             review.get("fit"),
         }
 
         collection.update_one(
@@ -398,7 +425,7 @@ def store_reviews_in_db(reviews: list[dict], db) -> int:
         # Invalidate embedding so it regenerates with new review content
         shoes_collection.update_one(
             {"model": shoe_model},
-            {"$set": {"embeddings": None}},
+            {"$unset": {"embeddings": ""}},
         )
         stored_count += 1
 

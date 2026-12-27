@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '0 */6 * * *'
   workflow_dispatch:
+    inputs:
+      post_only:
+        description: 'Skip scraping; only recompute deals, stats, alerts and hunts'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,7 +48,11 @@ jobs:
       - name: Run retailer scraper
         working-directory: ./backend
         run: |
-          python3 scrape_runner.py
+          if [ "${{ inputs.post_only }}" = "true" ]; then
+            python3 scrape_runner.py --post-only
+          else
+            python3 scrape_runner.py
+          fi
 
       - name: Open an issue on failure
         if: failure()

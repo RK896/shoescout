@@ -1,6 +1,10 @@
 import pytest
 from unittest.mock import MagicMock, call
-from main import add_shoes_to_db
+from ingest import add_shoes_to_db as _ingest
+
+
+def add_shoes_to_db(shoes, db):
+    return _ingest(shoes, db["shoes"])
 
 @pytest.fixture
 def mock_db():
@@ -150,7 +154,7 @@ def test_add_new_shoe_persists_variant_metadata(mock_db):
     mock_db["shoes"].update_one.assert_called_once()
     args, kwargs = mock_db["shoes"].update_one.call_args
     set_fields = args[1]["$set"]
-    assert set_fields["gender"] == "Men's"
+    assert set_fields["gender"] == "Men"
     assert set_fields["size_variants"][0]["size"] == "10"
     assert set_fields["available_sizes"] == ["10", "10.5"]
     assert set_fields["available_widths"] == ["2E", "D"]
