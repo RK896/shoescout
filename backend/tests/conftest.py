@@ -3,6 +3,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import mongomock
+import mongomock.collection
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -13,6 +14,16 @@ from rate_limit import limiter  # noqa: E402
 from vector_index import shoe_index  # noqa: E402
 
 NOW = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+
+# pymongo >= 4.11 passes `sort=` to bulk update builders; mongomock 4.3 doesn't accept it yet.
+_original_add_update = mongomock.collection.BulkOperationBuilder.add_update
+
+
+def _add_update_ignoring_sort(self, *args, sort=None, **kwargs):
+    return _original_add_update(self, *args, **kwargs)
+
+
+mongomock.collection.BulkOperationBuilder.add_update = _add_update_ignoring_sort
 
 
 @pytest.fixture
