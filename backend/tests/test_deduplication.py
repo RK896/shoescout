@@ -154,7 +154,7 @@ def test_add_new_shoe_persists_variant_metadata(mock_db):
     mock_db["shoes"].update_one.assert_called_once()
     args, kwargs = mock_db["shoes"].update_one.call_args
     set_fields = args[1]["$set"]
-    assert set_fields["gender"] == "Men"
+    assert args[1]["$addToSet"]["genders"] == "Men"
     assert set_fields["size_variants"][0]["size"] == "10"
     assert set_fields["available_sizes"] == ["10", "10.5"]
     assert set_fields["available_widths"] == ["2E", "D"]

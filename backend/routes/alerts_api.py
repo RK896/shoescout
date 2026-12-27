@@ -4,12 +4,13 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field
 
 import alerts
 import db
+import mailer
 from catalog import current_best
 from rate_limit import limiter
 from routes.pages import page
@@ -40,7 +41,7 @@ def mark_verified(email: str) -> None:
     )
 
 
-@router.post("/alerts")
+@router.post("/alerts", dependencies=[Depends(mailer.require_email_features)])
 @limiter.limit("10/minute")
 def create_alert(request: Request, body: AlertCreateRequest):
     """Watch a shoe. New emails confirm by link first; verified emails go live immediately."""

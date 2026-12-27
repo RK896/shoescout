@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { apiFetch, errorMessage } from "../lib/api";
+import { EMAIL_FEATURES } from "../lib/features";
 import { money, SITE_NAME } from "../lib/format";
 import PriceAlertModal from "./PriceAlertModal";
 import PriceHistoryChart from "./PriceHistoryChart";
+import { VoteButton } from "./Popular";
 import { RetailerList } from "./ShoeCard";
 import { DealBadges, Overlay, ReviewStatsLine, ShoeImage } from "./primitives";
 
@@ -102,11 +104,11 @@ function CopyLinkButton() {
       setCopied(false);
     }
   };
-  return <button className="secondary-btn" onClick={copy}>{copied ? "Link copied ✓" : "🔗 Copy link"}</button>;
+  return <button className="secondary-btn" onClick={copy}>{copied ? "Link copied ✓" : "Copy link"}</button>;
 }
 
 /** Full shoe view at /shoe/:model. Uses the card we already have, else fetches /shoe. */
-export default function ShoePage({ model, initialShoe, onClose, onSelect, onAskAi, isSaved, onSaveToggle }) {
+export default function ShoePage({ model, initialShoe, onClose, onSelect, onAskAi, isSaved, onSaveToggle, votes }) {
   const fetched = useJson(initialShoe ? null : `/shoe?model=${encodeURIComponent(model)}`);
   const shoe = initialShoe || fetched.data;
   const [showAlert, setShowAlert] = useState(false);
@@ -140,7 +142,7 @@ export default function ShoePage({ model, initialShoe, onClose, onSelect, onAskA
               <ReviewStatsLine stats={shoe.review_stats} />
               {shoe.review_stats?.median_miles && (
                 <p className="lifespan-line">
-                  🏃 Runners report ~{shoe.review_stats.median_miles} miles ({shoe.review_stats.miles_reports} report{shoe.review_stats.miles_reports > 1 ? "s" : ""})
+                  Runners report ~{shoe.review_stats.median_miles} miles ({shoe.review_stats.miles_reports} report{shoe.review_stats.miles_reports > 1 ? "s" : ""})
                 </p>
               )}
               {shoe.available_sizes?.length > 0 && (
@@ -148,9 +150,10 @@ export default function ShoePage({ model, initialShoe, onClose, onSelect, onAskA
               )}
               <RetailerList retailers={shoe.retailers} />
               <div className="shoe-page-actions">
-                <button className="alert-toggle-button" onClick={() => setShowAlert(true)}>🔔 Price alert</button>
+                {votes && <VoteButton shoe={shoe} votes={votes} />}
+                {EMAIL_FEATURES && <button className="alert-toggle-button" onClick={() => setShowAlert(true)}>Price alert</button>}
                 <button className="secondary-btn" onClick={() => onSaveToggle(shoe)} aria-pressed={isSaved}>
-                  {isSaved ? "♥ Saved" : "♡ Save"}
+                  {isSaved ? "Saved" : "Save"}
                 </button>
                 <CopyLinkButton />
               </div>

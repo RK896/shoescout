@@ -27,6 +27,17 @@ FONT = "Georgia,'Times New Roman',serif"
 BODY_FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
+def email_features_enabled() -> bool:
+    """Price alerts and Deal Hunter are paused unless EMAIL_FEATURES=on."""
+    return os.getenv("EMAIL_FEATURES", "off").lower() == "on"
+
+
+def require_email_features() -> None:
+    from fastapi import HTTPException
+    if not email_features_enabled():
+        raise HTTPException(status_code=503, detail="Email alerts are paused for now.")
+
+
 def esc(value) -> str:
     return html_lib.escape(str(value or ""), quote=True)
 

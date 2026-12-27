@@ -16,12 +16,13 @@ import re
 from datetime import datetime, timezone
 from typing import Optional
 
-from classify import classify
+from classify import classify, is_shoe
+from identity import identify
 
 MAX_PRICE_HISTORY = 2000
 _PRICE_PATTERN = re.compile(r"\d+\.?\d*")
 _TRUTHY_STRINGS = {"1", "true", "yes", "y", "available", "in_stock"}
-_BACKFILL_FIELDS = ("gender", "category")
+_BACKFILL_FIELDS = ("category",)
 
 
 def parse_price(price_str) -> float:
@@ -145,6 +146,14 @@ def _backfill_fields(shoe: dict, existing_shoe: dict) -> dict:
     }
 
 
+def _identity_ops(shoe: dict) -> dict:
+    """$addToSet for fields that accumulate across colorways/listings."""
+    ops = {"aliases": shoe.get("raw_model") or shoe["model"]}
+    if shoe.get("gender"):
+        ops["genders"] = shoe["gender"]
+    return ops
+
+
 def _build_update(shoe: dict, existing_shoe: Optional[dict], timestamp: datetime) -> tuple:
     """Return (query, update, upsert) for one deduped shoe."""
     model, retailer = shoe["model"], shoe.get("retailer", "")
@@ -152,20 +161,23 @@ def _build_update(shoe: dict, existing_shoe: Optional[dict], timestamp: datetime
     variant_metadata = _build_variant_metadata(shoe, existing_shoe)
     retailer_entry = {"retailer": retailer, "price": price, "link": link, "last_seen": timestamp}
     push = _price_history_push(retailer, price, timestamp)
+    add_to_set = _identity_ops(shoe)
 
     if existing_shoe is None:
         set_fields = {
             "brand": shoe.get("brand", ""),
             "model": model,
+            "model_key": shoe.get("model_key"),
             "image": shoe.get("image"),
-            "gender": shoe.get("gender"),
             "category": shoe.get("category"),
             **variant_metadata,
         }
-        update = {"$set": set_fields, "$addToSet": {"retailers": retailer_entry}, "$push": push}
+        update = {"$set": set_fields, "$addToSet": {**add_to_set, "retailers": retailer_entry}, "$push": push}
         return {"model": model}, update, True
 
     set_fields = {**variant_metadata, **_backfill_fields(shoe, existing_shoe)}
+    if shoe.get("model_key") and not existing_shoe.get("model_key"):
+        set_fields["model_key"] = shoe["model_key"]
     if _find_retailer(existing_shoe, retailer) is not None:
         set_fields = {
             **set_fields,
@@ -173,20 +185,38 @@ def _build_update(shoe: dict, existing_shoe: Optional[dict], timestamp: datetime
             "retailers.$.link": link,
             "retailers.$.last_seen": timestamp,
         }
-        return {"model": model, "retailers.retailer": retailer}, {"$set": set_fields, "$push": push}, False
+        update = {"$set": set_fields, "$push": push, "$addToSet": add_to_set}
+        return {"model": model, "retailers.retailer": retailer}, update, False
 
-    update = {"$addToSet": {"retailers": retailer_entry}, "$push": push}
+    update = {"$addToSet": {**add_to_set, "retailers": retailer_entry}, "$push": push}
     if set_fields:
         update = {**update, "$set": set_fields}
     return {"model": model}, update, False
 
 
+def canonicalize(shoe: dict) -> dict:
+    """Listing with canonical brand/display model/merge key; the raw name is kept as an alias."""
+    ident = identify(shoe.get("brand"), shoe.get("model"))
+    return {**shoe, **ident, "raw_model": (shoe.get("model") or "").strip()}
+
+
+def _find_existing(collection, shoe: dict) -> Optional[dict]:
+    return collection.find_one({"model_key": shoe["model_key"]}) or collection.find_one({"model": shoe["model"]})
+
+
 def add_shoes_to_db(shoes, collection, timestamp: Optional[datetime] = None) -> int:
-    """Upsert scraped shoes into the shoes collection. Returns the number written."""
+    """Upsert scraped shoes into the shoes collection. Returns the number written.
+
+    Colorways and naming variants of one shoe collapse into one document (identity.py);
+    per retailer the cheapest listing in the batch wins.
+    """
     timestamp = timestamp or datetime.now(timezone.utc)
+    listings = [canonicalize(classify(s)) for s in shoes if (s.get("model") or "").strip() and is_shoe(s)]
     written = 0
-    for shoe in dedupe_batch([classify(s) for s in shoes]):
-        existing_shoe = collection.find_one({"model": shoe["model"]})
+    for shoe in dedupe_batch(listings):
+        existing_shoe = _find_existing(collection, shoe)
+        if existing_shoe is not None:
+            shoe = {**shoe, "model": existing_shoe["model"]}
         query, update, upsert = _build_update(shoe, existing_shoe, timestamp)
         if upsert:
             collection.update_one(query, update, upsert=True)

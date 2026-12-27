@@ -1,7 +1,7 @@
 """Deal Hunter endpoints: create (double opt-in), preview, confirm, stop."""
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field
 
@@ -48,7 +48,7 @@ def preview_hunt(request: Request, body: HuntPreviewRequest):
     return _preview(body.brief.strip())
 
 
-@router.post("/hunts")
+@router.post("/hunts", dependencies=[Depends(mailer.require_email_features)])
 @limiter.limit("5/minute")
 def create_hunt(request: Request, body: HuntRequest):
     email, brief = str(body.email).strip().lower(), body.brief.strip()

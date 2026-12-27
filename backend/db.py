@@ -55,5 +55,9 @@ def ensure_indexes(database) -> None:
     _create(database["hunts"], [("token", ASCENDING)], unique=True, sparse=True)
     _create(database["subscribers"], [("email", ASCENDING)], unique=True)
     _create(database["reviews"], [("shoe_model", ASCENDING)])
+    _create(database["votes"], [("model", ASCENDING), ("voter", ASCENDING)], unique=True)
+    _create(database["votes"], [("created_at", DESCENDING)])
+    _create(shoes, [("vote_count", DESCENDING)])
+    _create(shoes, [("model_key", ASCENDING)])
     _create(database["scraper_runs"], [("started_at", DESCENDING)],
             expireAfterSeconds=SCRAPER_RUN_TTL_SECONDS, name="started_at_ttl")

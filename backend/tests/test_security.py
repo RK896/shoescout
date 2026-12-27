@@ -40,6 +40,10 @@ def test_inline_scrape_endpoint_is_gone():
     assert client.post("/scrape").status_code in (404, 405)
 
 
+def test_debug_probe_is_gone():
+    assert client.get("/debug/client-ip").status_code == 404
+
+
 def test_cors_allows_production_origin_only():
     allowed = client.options("/shoes", headers={"Origin": "https://runningshoedeals.fyi", "Access-Control-Request-Method": "GET"})
     blocked = client.options("/shoes", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
@@ -47,17 +51,19 @@ def test_cors_allows_production_origin_only():
     assert "access-control-allow-origin" not in blocked.headers
 
 
-def _request(xff=None, peer="10.0.0.1"):
-    headers = [(b"x-forwarded-for", xff.encode())] if xff else []
-    return Request({"type": "http", "headers": headers, "client": (peer, 1234)})
+def _request(headers=None, peer="10.0.0.1"):
+    raw = [(k.encode(), v.encode()) for k, v in (headers or {}).items()]
+    return Request({"type": "http", "headers": raw, "client": (peer, 1234)})
 
 
-def test_client_ip_ignores_spoofed_leftmost_forwarded_for(monkeypatch):
-    monkeypatch.setattr(rate_limit, "TRUSTED_PROXY_HOPS", 1)
-    assert rate_limit.client_ip(_request("6.6.6.6, 203.0.113.9")) == "203.0.113.9"
+def test_client_ip_uses_cloudflare_header_not_forwarded_for():
+    req = _request({"x-forwarded-for": "6.6.6.6, 203.0.113.9, 104.23.1.1, 10.31.0.5",
+                    "cf-connecting-ip": "203.0.113.9"})
+    assert rate_limit.client_ip(req) == "203.0.113.9"
 
 
-def test_client_ip_falls_back_to_peer():
+def test_client_ip_falls_back_to_cf_header_then_peer():
+    assert rate_limit.client_ip(_request({"true-client-ip": "198.51.100.7"})) == "198.51.100.7"
     assert rate_limit.client_ip(_request()) == "10.0.0.1"
 
 

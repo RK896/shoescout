@@ -9,14 +9,17 @@ import StatsBar from "./components/StatsBar";
 import { apiFetch } from "./lib/api";
 import { EMPTY_FILTERS, hasActiveFilters } from "./lib/catalog";
 import { describeFilters, shoePath, SITE_NAME } from "./lib/format";
+import { EMAIL_FEATURES, SLOW_LOAD_MS } from "./lib/features";
 import { useRoute } from "./lib/router";
 import { useCatalog, useOnce } from "./lib/useCatalog";
+import { useVotes } from "./lib/votes";
 import { changeSinceSaved, useWatchlist } from "./lib/watchlist";
 
 const ShoePage = lazy(() => import("./components/ShoePage"));
 const CompareModal = lazy(() => import("./components/CompareModal"));
 const Galaxy = lazy(() => import("./components/Galaxy"));
 const DealHunter = lazy(() => import("./components/DealHunter"));
+const Popular = lazy(() => import("./components/Popular"));
 const LegalPages = lazy(() => import("./components/LegalPages").then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import("./components/LegalPages").then((m) => ({ default: m.TermsPage })));
 
@@ -40,6 +43,17 @@ function EmptyState({ searchTerm, filtersActive, onSearch, onClear }) {
       {filtersActive && <button className="clear-filters-btn-large" onClick={onClear}>Clear all filters</button>}
     </div>
   );
+}
+
+/** True once `active` has stayed true for `ms` (e.g. a Render cold start). */
+function useSlow(active, ms) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) { setSlow(false); return undefined; }
+    const timer = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(timer);
+  }, [active, ms]);
+  return slow;
 }
 
 /** Saved shoes, refreshed from the API so prices are current. */
@@ -73,7 +87,9 @@ function App() {
   const brandsData = useOnce("/brands");
   const stats = useOnce("/stats");
   const watchlist = useWatchlist();
+  const votes = useVotes();
   const savedShoes = useSavedShoes(watchlist.saved, view === "saved");
+  const slowLoad = useSlow(view === "all" && catalog.loading, SLOW_LOAD_MS);
 
   const brands = brandsData?.brands || [];
   const retailers = stats?.retailers || [];
@@ -113,7 +129,14 @@ function App() {
       );
     }
     if ((view === "all" && catalog.loading) || (view === "saved" && savedShoes === null)) {
-      return <div className="skeleton-grid">{[...Array(6)].map((_, i) => <div key={i} className="skeleton-card" />)}</div>;
+      return (
+        <>
+          {slowLoad && (
+            <p className="waking-note" role="status">Waking up the price server… this can take up to a minute after a quiet spell.</p>
+          )}
+          <div className="skeleton-grid">{[...Array(6)].map((_, i) => <div key={i} className="skeleton-card" />)}</div>
+        </>
+      );
     }
     if (view === "saved" && visible.length === 0) {
       return <div className="empty-state"><h3>Nothing saved yet</h3><p>Tap ♡ on any shoe to keep an eye on it. It stays in this browser, no account needed.</p></div>;
@@ -135,6 +158,7 @@ function App() {
               onSaveToggle={watchlist.toggle}
               isSaved={Boolean(savedByModel[shoe.model])}
               priceChange={savedByModel[shoe.model] ? changeSinceSaved(savedByModel[shoe.model], shoe) : null}
+              votes={votes}
             />
           ))}
         </div>
@@ -154,7 +178,8 @@ function App() {
 
   let page = null;
   if (route.name === "galaxy") page = <Galaxy onOpenShoe={openShoe} onBack={() => navigate("/")} />;
-  if (route.name === "hunter") page = <DealHunter onOpenShoe={openShoe} onBack={() => navigate("/")} />;
+  if (route.name === "hunter" && EMAIL_FEATURES) page = <DealHunter onOpenShoe={openShoe} onBack={() => navigate("/")} />;
+  if (route.name === "popular") page = <Popular votes={votes} onOpenShoe={openShoe} onBack={() => navigate("/")} />;
 
   return (
     <div className="app">
@@ -167,9 +192,21 @@ function App() {
         <p className="header-tagline">Every running shoe deal, with price history that tells you whether to buy or wait.</p>
         <StatsBar stats={stats} />
         <nav className="header-nav" aria-label="Sections">
-          <button className="nav-pill" onClick={() => navigate("/hunter")}>🎯 Deal Hunter</button>
-          <button className="nav-pill" onClick={() => navigate("/galaxy")}>✦ Shoe Galaxy</button>
-          <button className="nav-pill" onClick={() => setChat({ open: true, seed: null })}>💬 Ask the AI</button>
+          {[
+            ["/", "Deals", route.name === "home" || route.name === "shoe"],
+            ["/popular", "Most loved", route.name === "popular"],
+            ...(EMAIL_FEATURES ? [["/hunter", "Deal Hunter", route.name === "hunter"]] : []),
+            ["/galaxy", "Shoe map", route.name === "galaxy"],
+          ].map(([path, label, active]) => (
+            <a key={path} href={path} className={`nav-link ${active ? "nav-link--active" : ""}`}
+              aria-current={active ? "page" : undefined}
+              onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); navigate(path); } }}>
+              {label}
+            </a>
+          ))}
+          <button className="nav-link nav-link--button" onClick={() => setChat({ open: true, seed: null })}>
+            Ask the shoe finder
+          </button>
         </nav>
 
         {!page && (
@@ -246,6 +283,7 @@ function App() {
               onAskAi={askAi}
               isSaved={watchlist.isSaved(route.model)}
               onSaveToggle={watchlist.toggle}
+              votes={votes}
             />
           )}
           {showCompare && compare.length >= 2 && <CompareModal shoes={compare} onClose={() => setShowCompare(false)} />}
@@ -274,7 +312,7 @@ function App() {
       </ErrorBoundary>
       {!chat.open && (
         <button className="chat-fab" onClick={() => setChat({ open: true, seed: null })} aria-label="Open the AI shoe finder">
-          💬 Ask AI
+          Ask the shoe finder
         </button>
       )}
 

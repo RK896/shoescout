@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { money, parsePrice, shoePath, timeAgo } from "../lib/format";
+import { VoteButton } from "./Popular";
 import { DealBadges, ReviewStatsLine, ShoeImage, Sparkline } from "./primitives";
 
 const MAX_RETAILERS_ON_CARD = 4;
@@ -28,7 +29,7 @@ export function RetailerList({ retailers, limit = Infinity, onLinkClick }) {
   );
 }
 
-function ShoeCard({ shoe, onOpen, onCompareToggle, isCompareSelected, canCompare, onSaveToggle, isSaved, priceChange }) {
+function ShoeCard({ shoe, onOpen, onCompareToggle, isCompareSelected, canCompare, onSaveToggle, isSaved, priceChange, votes }) {
   const stop = (e) => e.stopPropagation();
   const open = (e) => {
     if (e.metaKey || e.ctrlKey) return; // let cmd-click open a new tab
@@ -45,10 +46,13 @@ function ShoeCard({ shoe, onOpen, onCompareToggle, isCompareSelected, canCompare
               disabled={!isCompareSelected && !canCompare} />
             <span>Compare</span>
           </label>
-          <button className={`save-toggle ${isSaved ? "save-toggle--on" : ""}`} onClick={() => onSaveToggle(shoe)}
-            aria-pressed={isSaved} aria-label={isSaved ? `Remove ${shoe.model} from saved` : `Save ${shoe.model}`}>
-            {isSaved ? "♥" : "♡"}
-          </button>
+          <span className="card-actions">
+            {votes && <VoteButton shoe={shoe} votes={votes} compact />}
+            <button className={`save-toggle ${isSaved ? "save-toggle--on" : ""}`} onClick={() => onSaveToggle(shoe)}
+              aria-pressed={isSaved} aria-label={isSaved ? `Remove ${shoe.model} from saved` : `Save ${shoe.model}`}>
+              {isSaved ? "♥" : "♡"}
+            </button>
+          </span>
         </div>
 
         <a href={shoePath(shoe.model)} className="card-link" onClick={open}>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 /**
  * Tiny path router. The Cloudflare Worker serves index.html for any unknown
  * path, so real URLs like /shoe/Nike%20Pegasus%2041 are shareable.
- * @typedef {{ name: "home"|"shoe"|"privacy"|"terms"|"galaxy"|"hunter", model?: string }} Route
+ * @typedef {{ name: "home"|"shoe"|"privacy"|"terms"|"galaxy"|"hunter"|"popular", model?: string }} Route
  */
 
 /** @param {string} pathname @returns {Route} */
@@ -17,7 +17,7 @@ export function parseRoute(pathname) {
       return { name: "home" };
     }
   }
-  const named = { "/privacy": "privacy", "/terms": "terms", "/galaxy": "galaxy", "/hunter": "hunter" }[path];
+  const named = { "/privacy": "privacy", "/terms": "terms", "/galaxy": "galaxy", "/hunter": "hunter", "/popular": "popular" }[path];
   return { name: named || "home" };
 }
 

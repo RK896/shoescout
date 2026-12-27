@@ -14,14 +14,14 @@ client = TestClient(main.app)
 @pytest.fixture
 def catalog(mongo):
     shoes = [
-        make_shoe("Nike Pegasus 41", "Nike", 90.0, gender="Men", category="road",
+        make_shoe("Nike Pegasus 41", "Nike", 90.0, genders=["Men"], category="road",
                   price_history=history("Running Warehouse", [140] * 40 + [90]),
                   size_variants=[{"size": "10.5", "width": "2E", "available": True}],
                   embeddings=[1.0, 0.0, 0.0]),
-        make_shoe("Brooks Ghost 16", "Brooks", 120.0, gender="Women", category="road",
+        make_shoe("Brooks Ghost 16", "Brooks", 120.0, genders=["Women"], category="road",
                   price_history=history("Running Warehouse", [130] * 40),
                   embeddings=[0.0, 1.0, 0.0]),
-        make_shoe("HOKA Speedgoat 6", "HOKA", 155.0, "Zappos", gender="Men", category="trail",
+        make_shoe("HOKA Speedgoat 6", "HOKA", 155.0, "Zappos", genders=["Men"], category="trail",
                   price_history=history("Zappos", [155] * 40),
                   embeddings=[0.9, 0.1, 0.0]),
         {"model": "Delisted Shoe", "brand": "Nike", "retailers": []},

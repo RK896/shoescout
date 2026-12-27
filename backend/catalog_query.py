@@ -18,7 +18,11 @@ SORTS = {
     "name": [("brand", 1), ("model", 1)],
 }
 DEFAULT_SORT = "featured"
-_GENDER_PREFIX = {"mens": "^(Men|Unisex)", "womens": "^(Women|Unisex)"}
+_GENDERS = {"mens": ["Men", "Unisex"], "womens": ["Women", "Unisex"]}
+
+
+# A shoe is shown when it has at least one live listing and isn't hidden (accessories, merged-away docs).
+LISTED = {"retailers.0": {"$exists": True}, "hidden": {"$ne": True}}
 
 
 def split_list(value: Optional[str]) -> list:
@@ -62,16 +66,16 @@ def _exact_ci(values) -> dict:
 
 
 def build_query(filters: CatalogFilters) -> dict:
-    query: dict = {"retailers.0": {"$exists": True}}
+    query: dict = dict(LISTED)
     if filters.brands:
         query["brand"] = _exact_ci(filters.brands)
     if filters.retailers:
         query["retailers.retailer"] = _exact_ci(filters.retailers)
     if filters.category:
         query["category"] = filters.category.lower()
-    prefix = _GENDER_PREFIX.get((filters.gender or "").lower())
-    if prefix:
-        query["gender"] = {"$regex": prefix, "$options": "i"}
+    genders = _GENDERS.get((filters.gender or "").lower())
+    if genders:
+        query["genders"] = {"$in": genders}
     if filters.size:
         query["size_keys"] = normalize_size(filters.size)
     if filters.width:

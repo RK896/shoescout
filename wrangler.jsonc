@@ -1,13 +1,19 @@
 // Cloudflare Worker that serves the built frontend at runningshoedeals.fyi.
 // `wrangler deploy` runs build.command first, then uploads frontend/dist.
+// worker/index.js also pings the Render API on a cron so it never cold-starts.
 {
   "name": "shoescout",
   "compatibility_date": "2026-12-01",
+  "main": "./worker/index.js",
   "build": {
     "command": "cd frontend && npm ci && npm run build"
   },
   "assets": {
     "directory": "./frontend/dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "triggers": {
+    "crons": ["*/10 * * * *"]
   }
 }

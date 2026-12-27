@@ -9,7 +9,7 @@ import db
 import embeddings
 import ttl_cache
 from catalog import LIST_PROJECTION, prepare_shoe_list, prepare_shoe_response
-from catalog_query import SORTS, CatalogFilters, build_query, sort_spec
+from catalog_query import LISTED, SORTS, CatalogFilters, build_query, sort_spec
 from query_parser import parse_query
 from rate_limit import limiter
 from vector_index import shoe_index
@@ -134,7 +134,7 @@ def search_shoes(
 
 def _compute_brands() -> dict:
     pipeline = [
-        {"$match": {"brand": {"$nin": [None, ""]}, "retailers.0": {"$exists": True}}},
+        {"$match": {"brand": {"$nin": [None, ""]}, **LISTED}},
         {"$group": {"_id": "$brand", "count": {"$sum": 1}}},
         {"$sort": {"count": -1}},
     ]
@@ -174,7 +174,7 @@ def _compute_stats() -> dict:
                                                 sort=[("finished_at", -1)])
     index_doc = database["site_stats"].find_one({"_id": "price_index"}, {"_id": 0}) or {}
     collection = db.get_collection()
-    listed = {"retailers.0": {"$exists": True}}
+    listed = LISTED
     return {
         "last_updated": (latest or {}).get("finished_at"),
         "shoe_count": collection.count_documents(listed),
@@ -216,10 +216,10 @@ def get_similar_shoes(shoe_model: str, limit: int = Query(5, ge=1, le=20)):
 
     vector = shoe_index.vector_for(collection, shoe_model)
     ranked = shoe_index.search(collection, vector, limit * 3, exclude={shoe_model}) if vector is not None else []
-    docs = _fetch_in_order(collection, ranked, {"retailers.0": {"$exists": True}}, limit)
+    docs = _fetch_in_order(collection, ranked, LISTED, limit)
     if not docs:
         docs = list(collection.find(
-            {"brand": target.get("brand"), "model": {"$ne": shoe_model}, "retailers.0": {"$exists": True}},
+            {"brand": target.get("brand"), "model": {"$ne": shoe_model}, **LISTED},
             LIST_PROJECTION,
         ).limit(limit))
     return prepare_shoe_list(docs)

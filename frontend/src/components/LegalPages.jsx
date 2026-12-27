@@ -10,19 +10,16 @@ export function PrivacyPage({ onBack }) {
       <p className="legal-updated">Last updated: December 2026</p>
 
       <h2>What we collect</h2>
-      <p>When you set a price alert or a Deal Hunter, we store your <strong>email address</strong>, the shoe (or the description you typed) and your target price. Nothing else about you.</p>
-
-      <h2>How we use it</h2>
-      <p>Only to email you about the alerts and hunts you confirmed. Every new email address gets one confirmation email first; nothing is sent until you click it. We don't send marketing, and we never sell or share your email.</p>
+      <p>No accounts and no email addresses. When you vote for a shoe we store the vote with a one-way, salted hash of your IP address (never the address itself), only to keep it to one vote per shoe per visitor.</p>
 
       <h2>AI features</h2>
-      <p>Messages you send to the shoe finder chat, and Deal Hunter descriptions, are processed by Anthropic's Claude API to generate answers. Don't include personal details in them.</p>
+      <p>Messages you send to the shoe finder chat are processed by Anthropic's Claude API to generate answers. Don't include personal details in them.</p>
 
       <h2>Saved shoes</h2>
       <p>Shoes you save with ♡ are stored only in your own browser (localStorage). They never reach our servers.</p>
 
       <h2>Your rights</h2>
-      <p>Every alert and hunt email has a one-click link to stop it. Email us and we'll delete everything tied to your address.</p>
+      <p>You can take back any vote with the same button. If we add email alerts later, they'll require your confirmation and this policy will be updated first.</p>
 
       <h2>Cookies</h2>
       <p>{SITE_NAME} uses no cookies, tracking pixels, analytics or ad scripts.</p>
@@ -44,7 +41,7 @@ export function TermsPage({ onBack }) {
       <p className="legal-updated">Last updated: December 2026</p>
 
       <h2>Service</h2>
-      <p>{SITE_NAME} is a free tool that collects public running-shoe prices, tracks their history, and offers AI search, Reddit review summaries, price alerts and Deal Hunter emails.</p>
+      <p>{SITE_NAME} is a free tool that collects public running-shoe prices, tracks their history, and offers AI search, Reddit review summaries and community votes.</p>
 
       <h2>No warranties</h2>
       <p>Prices, stock and "buy or wait" verdicts are provided as-is, can be out of date, and are not financial advice. Always check the retailer's site before you buy. AI answers can be wrong.</p>

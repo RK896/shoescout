@@ -81,3 +81,15 @@ describe("FilterSidebar", () => {
     expect(EMPTY_FILTERS.brands).toEqual([]);
   });
 });
+
+describe("VoteButton", () => {
+  it("shows the count and toggles via the votes hook", async () => {
+    const { VoteButton } = await import("../components/Popular");
+    const votes = { hasVoted: () => false, countFor: () => 7, toggle: vi.fn() };
+    render(<VoteButton shoe={{ model: "Ghost 17" }} votes={votes} />);
+    const button = screen.getByRole("button", { name: "Vote for Ghost 17" });
+    expect(button.textContent).toContain("7");
+    fireEvent.click(button);
+    expect(votes.toggle).toHaveBeenCalledWith("Ghost 17");
+  });
+});

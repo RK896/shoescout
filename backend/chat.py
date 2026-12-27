@@ -97,7 +97,7 @@ def _shoe_brief(shoe: dict) -> dict:
         "discount_pct": shoe.get("discount_pct"),
         "all_time_low": shoe.get("is_all_time_low") or None,
         "retailers": [f"{r.get('retailer')}: {r.get('price')}" for r in shoe.get("retailers") or []][:5],
-        "gender": shoe.get("gender"),
+        "genders": shoe.get("genders"),
         "category": shoe.get("category"),
         "sizes_in_stock": (shoe.get("available_sizes") or [])[:20] or None,
         "reddit": shoe.get("review_stats"),

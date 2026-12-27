@@ -12,6 +12,8 @@ from typing import Optional
 from pymongo import UpdateOne
 
 from catalog import STALE_RETAILER_DAYS, derive_fields
+from catalog_query import LISTED
+from classify import is_shoe
 
 BULK_CHUNK = 500
 _DERIVE_PROJECTION = {"_id": 1, "retailers": 1, "price_history": 1, "size_variants": 1,
@@ -122,7 +124,7 @@ def price_index_series(shoes: list, today, days: int = INDEX_DAYS) -> list:
 def compute_price_index(database, now: Optional[datetime] = None) -> dict:
     now = now or datetime.now(timezone.utc)
     basket = list(database["shoes"].find(
-        {"retailers.0": {"$exists": True}}, {"_id": 0, "price_history": 1}
+        dict(LISTED), {"_id": 0, "price_history": 1}
     ).sort([("retailer_count", -1), ("model", 1)]).limit(INDEX_BASKET_SIZE))
     series = price_index_series(basket, now.date())
     month_ago = [p for p in series if p["date"] <= (now.date() - timedelta(days=30)).isoformat()]
@@ -152,7 +154,7 @@ def project_2d(vectors):
 
 def compute_galaxy(database, now: Optional[datetime] = None) -> int:
     shoes = list(database["shoes"].find(
-        {"embeddings": {"$ne": None}, "retailers.0": {"$exists": True}},
+        {"embeddings": {"$ne": None}, **LISTED},
         {"_id": 0, "model": 1, "brand": 1, "embeddings": 1, "best_price": 1, "discount_pct": 1, "category": 1},
     ))
     shoes = [s for s in shoes if s.get("embeddings")]
@@ -176,3 +178,133 @@ def migrate_legacy_alerts(database) -> int:
     active = alerts.update_many({"status": {"$exists": False}, "active": True}, {"$set": {"status": "active"}})
     alerts.update_many({"status": {"$exists": False}}, {"$set": {"status": "cancelled"}})
     return active.modified_count
+
+
+def hide_non_shoes(collection) -> int:
+    """Flag accessories already in the catalog (reversible: unset `hidden`)."""
+    ids = [doc["_id"] for doc in collection.find({"hidden": {"$ne": True}}, {"_id": 1, "model": 1}) if not is_shoe(doc)]
+    if not ids:
+        return 0
+    return collection.update_many({"_id": {"$in": ids}}, {"$set": {"hidden": True, "hidden_reason": "not_a_shoe"}}).modified_count
+
+
+# ---------------------------------------------------------------------------
+# Identity merge: one document per shoe (colorways, naming variants, brands)
+# ---------------------------------------------------------------------------
+
+MAX_HISTORY_AFTER_MERGE = 2000
+
+
+def _merge_retailers(docs: list) -> list:
+    """Per retailer keep the cheapest current listing (latest last_seen breaks ties)."""
+    from ingest import parse_price
+    best: dict = {}
+    for doc in docs:
+        for entry in doc.get("retailers") or []:
+            name = entry.get("retailer")
+            current = best.get(name)
+            if current is None or parse_price(entry.get("price")) < parse_price(current.get("price")):
+                best[name] = entry
+    return list(best.values())
+
+
+def _merged_document(docs: list, identity: dict) -> dict:
+    """Fields for the surviving doc, combining every doc in the group."""
+    primary = docs[0]
+    history = sorted((e for d in docs for e in d.get("price_history") or []),
+                     key=lambda e: str(e.get("timestamp", "")))[-MAX_HISTORY_AFTER_MERGE:]
+    genders = {g for d in docs for g in (d.get("genders") or ([d["gender"]] if d.get("gender") else [])) if g}
+    from classify import normalize_gender
+    genders = sorted({normalize_gender(g) or g for g in genders})
+    categories = {d.get("category") for d in docs if d.get("category")}
+    aliases = sorted({a for d in docs for a in (d.get("aliases") or []) + [d.get("model")] if a})
+    variants = [v for d in docs for v in (d.get("size_variants") or [])]
+    sizes = sorted({s for d in docs for s in (d.get("available_sizes") or [])})
+    widths = sorted({w for d in docs for w in (d.get("available_widths") or [])})
+    return {
+        **identity,
+        "image": next((d.get("image") for d in docs if d.get("image")), None),
+        "retailers": _merge_retailers(docs),
+        "price_history": history,
+        "genders": genders,
+        "category": "trail" if "trail" in categories else (categories.pop() if categories else None),
+        "aliases": aliases,
+        "size_variants": variants,
+        "available_sizes": sizes,
+        "available_widths": widths,
+        "merged_from": sorted({d["model"] for d in docs if d["model"] != identity["model"]} | set(primary.get("merged_from") or [])),
+    }
+
+
+def _repoint_references(database, old_models: list, new_model: str) -> None:
+    """Move reviews, alerts and hunts history from merged-away names to the survivor."""
+    reviews = database["reviews"]
+    for old in old_models:
+        doc = reviews.find_one({"shoe_model": old})
+        if not doc:
+            continue
+        for review in doc.get("reviews") or []:
+            if not reviews.find_one({"shoe_model": new_model, "reviews.post_url": review.get("post_url")}):
+                reviews.update_one({"shoe_model": new_model},
+                                   {"$setOnInsert": {"shoe_model": new_model}, "$push": {"reviews": review}},
+                                   upsert=True)
+        reviews.delete_one({"_id": doc["_id"]})
+    database["alerts"].update_many({"shoe_model": {"$in": old_models}}, {"$set": {"shoe_model": new_model}})
+    votes = database["votes"]
+    for vote in list(votes.find({"model": {"$in": old_models}})):
+        if not votes.find_one({"model": new_model, "voter": vote["voter"]}):
+            votes.insert_one({k: v for k, v in vote.items() if k != "_id"} | {"model": new_model})
+        votes.delete_one({"_id": vote["_id"]})
+    database["shoes"].update_one({"model": new_model},
+                                 {"$set": {"vote_count": votes.count_documents({"model": new_model})}})
+
+
+def _needs_work(group: list, identity: dict) -> bool:
+    if len(group) > 1:
+        return True
+    doc = group[0]
+    return (doc.get("model") != identity["model"] or doc.get("brand") != identity["brand"]
+            or doc.get("model_key") != identity["model_key"] or "genders" not in doc)
+
+
+def merge_duplicate_shoes(database, dry_run: bool = False) -> dict:
+    """Collapse documents that are the same shoe. Originals are copied to shoes_merge_backup first.
+
+    Returns {"groups_merged", "docs_removed", "renamed"}. Idempotent: a clean catalog is a no-op.
+    """
+    from identity import identify
+    shoes = database["shoes"]
+    groups: dict = {}
+    for doc in shoes.find({}, {"_id": 1, "model": 1, "brand": 1, "model_key": 1, "genders": 1,
+                               "retailers": 1, "price_history": 1}):
+        ident = identify(doc.get("brand"), doc.get("model"))
+        groups.setdefault(ident["model_key"], []).append((doc, ident))
+
+    stats = {"groups_merged": 0, "docs_removed": 0, "renamed": 0}
+    for entries in groups.values():
+        entries.sort(key=lambda pair: (len(pair[0].get("retailers") or []), len(pair[0].get("price_history") or [])),
+                     reverse=True)
+        group = [doc for doc, _ in entries]
+        identity = entries[0][1]
+        if not _needs_work(group, identity):
+            continue
+        if len(group) > 1:
+            stats["groups_merged"] += 1
+            stats["docs_removed"] += len(group) - 1
+        elif group[0].get("model") != identity["model"]:
+            stats["renamed"] += 1
+        if dry_run:
+            continue
+
+        full = [shoes.find_one({"_id": d["_id"]}) for d in group]
+        if len(full) > 1 or full[0]["model"] != identity["model"]:
+            database["shoes_merge_backup"].insert_many(
+                [{**{k: v for k, v in d.items() if k != "_id"}, "original_id": d["_id"],
+                  "merged_into": identity["model"], "backed_up_at": datetime.now(timezone.utc)} for d in full])
+        merged = _merged_document(full, identity)
+        old_models = [d["model"] for d in full if d["model"] != identity["model"]]
+        shoes.delete_many({"_id": {"$in": [d["_id"] for d in full[1:]]}})
+        shoes.update_one({"_id": full[0]["_id"]}, {"$set": merged, "$unset": {"gender": "", "embeddings": ""}})
+        if old_models:
+            _repoint_references(database, old_models, identity["model"])
+    return stats

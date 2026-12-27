@@ -24,7 +24,7 @@ load_dotenv()
 import db  # noqa: E402  (after load_dotenv so MONGO_URI is visible)
 import embeddings  # noqa: E402
 from rate_limit import limiter  # noqa: E402
-from routes import admin, alerts_api, assistant, hunts_api, reviews, shoes  # noqa: E402
+from routes import admin, alerts_api, assistant, hunts_api, reviews, shoes, votes  # noqa: E402
 
 SENTRY_DSN = os.getenv("SENTRY_DSN")
 if SENTRY_DSN:
@@ -103,18 +103,6 @@ def health_check():
         return JSONResponse(status_code=503, content={"status": "unhealthy", "database": "disconnected"})
 
 
-for module in (shoes, reviews, assistant, alerts_api, hunts_api, admin):
+for module in (shoes, reviews, assistant, votes, alerts_api, hunts_api, admin):
     app.include_router(module.router)
 
-
-@app.get("/debug/client-ip", include_in_schema=False)
-def debug_client_ip(request: Request):
-    """TEMPORARY: echo the caller's own forwarding headers to calibrate TRUSTED_PROXY_HOPS."""
-    from rate_limit import client_ip
-    return {
-        "x_forwarded_for": request.headers.get("x-forwarded-for"),
-        "true_client_ip": request.headers.get("true-client-ip"),
-        "cf_connecting_ip": request.headers.get("cf-connecting-ip"),
-        "peer": request.client.host if request.client else None,
-        "rate_limit_key": client_ip(request),
-    }

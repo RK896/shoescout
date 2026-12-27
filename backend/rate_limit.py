@@ -1,22 +1,24 @@
 """
-Rate limiting keyed on the real client IP behind Render's proxy.
+Rate limiting keyed on the real client IP behind Render.
 
-Render appends the connecting client's address to X-Forwarded-For. Anything to
-the left of that can be forged by the caller, so we count TRUSTED_PROXY_HOPS
-entries in from the right instead of trusting the leftmost one.
+Measured on Render (2026-12-26): requests pass Cloudflare, then Render's load
+balancer, so X-Forwarded-For looks like "<anything the client sent>, <client>,
+<cloudflare>, <10.x internal>". The rightmost entry is the internal hop (every
+visitor would share one bucket) and the leftmost is client-controlled.
+Cloudflare always overwrites CF-Connecting-IP with the real client (True-Client-IP
+is the fallback), so those are trusted first.
 """
-import os
-
 from slowapi import Limiter
 from starlette.requests import Request
 
-TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
+_TRUSTED_HEADERS = ("cf-connecting-ip", "true-client-ip")
 
 
 def client_ip(request: Request) -> str:
-    forwarded = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",") if part.strip()]
-    if forwarded and TRUSTED_PROXY_HOPS > 0:
-        return forwarded[-min(TRUSTED_PROXY_HOPS, len(forwarded))]
+    for header in _TRUSTED_HEADERS:
+        value = request.headers.get(header, "").strip()
+        if value:
+            return value
     return request.client.host if request.client else "unknown"
 
 

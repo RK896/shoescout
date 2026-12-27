@@ -36,6 +36,8 @@ def run_post_scrape(db):
     from hunts import run_hunts
 
     collection = db["shoes"]
+    _step("Hidden non-shoes", maintenance.hide_non_shoes, collection)
+    _step("Merged duplicate shoes", maintenance.merge_duplicate_shoes, db)
     _step("Stale retailer sweep", maintenance.sweep_stale_retailers, collection)
     _step("Embedded new shoes", backfill_missing_embeddings, db)
     _step("Derived price fields", maintenance.refresh_derived_fields, collection)
@@ -43,8 +45,9 @@ def run_post_scrape(db):
     _step("Price index", lambda: maintenance.compute_price_index(db)["change_30d"])
     _step("Galaxy points", maintenance.compute_galaxy, db)
     _step("Legacy alerts migrated", maintenance.migrate_legacy_alerts, db)
-    _step("Alerts fired", check_and_fire_alerts, db)
-    _step("Deal Hunter emails", run_hunts, db, _hunt_search)
+    if os.getenv("EMAIL_FEATURES", "off").lower() == "on":
+        _step("Alerts fired", check_and_fire_alerts, db)
+        _step("Deal Hunter emails", run_hunts, db, _hunt_search)
 
 
 def _hunt_search(text, filters):
@@ -120,7 +123,10 @@ def run_all_scrapers():
 
 
 if __name__ == "__main__":
-    if "--post-only" in sys.argv:
+    if "--merge-dry-run" in sys.argv:
+        import maintenance
+        print(maintenance.merge_duplicate_shoes(get_db(), dry_run=True))
+    elif "--post-only" in sys.argv:
         run_post_scrape(get_db())
     else:
         run_all_scrapers()

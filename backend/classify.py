@@ -22,6 +22,24 @@ _TRAIL = re.compile(
 _ROAD = re.compile(r"\broad\b|running shoe|\brunning\b", re.I)
 
 
+_NOT_A_SHOE = re.compile(
+    r"\b(?:spray|deodori[sz]er|socks?|insoles?|laces?|shoelaces|gift ?card|cleaner|cleaning kit|bag|backpack|"
+    r"hat|cap|visor|beanie|gloves?|shirt|tee|singlet|tank|shorts?|tights|leggings|jacket|vest|hoodie|bra|"
+    r"bottle|hydration|belt|headlamp|watch|sunglasses|gaiters?|crampons?|traction|foam roller|massage|"
+    r"recovery slides?|sandals?|slides?|flip ?flops?|clogs?|slippers?|zip|sleeve|thermal|tight|"
+    r"gift pack|sneaker balls?|arch support|orthotics?|compression)\b",
+    re.I,
+)
+
+
+def is_shoe(listing: dict) -> bool:
+    """False for accessories, apparel and recovery footwear mixed into shoe feeds."""
+    from identity import canonical_brand, is_running_brand
+    if _NOT_A_SHOE.search(listing.get("model") or ""):
+        return False
+    return is_running_brand(canonical_brand(listing.get("brand"), listing.get("model")))
+
+
 def normalize_gender(*texts: Optional[str]) -> Optional[str]:
     """'Men' / 'Women' / 'Unisex' from any of the given strings, women checked first."""
     joined = " ".join(t for t in texts if t)

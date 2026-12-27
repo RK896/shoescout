@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 import chat
 import db
 from catalog import LIST_PROJECTION, prepare_shoe_list, prepare_shoe_response
+from catalog_query import LISTED
 from rate_limit import limiter
 from routes.reviews import reviews_for_shoe
 from routes.shoes import search_catalog
@@ -43,7 +44,7 @@ def _get_shoe(model: str):
 
 def _get_deals(min_discount: float) -> list:
     docs = db.get_collection().find(
-        {"retailers.0": {"$exists": True}, "discount_pct": {"$gte": min_discount}}, LIST_PROJECTION
+        {**LISTED, "discount_pct": {"$gte": min_discount}}, LIST_PROJECTION
     ).sort([("discount_pct", -1)]).limit(8)
     return prepare_shoe_list(docs)
 

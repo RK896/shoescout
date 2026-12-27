@@ -66,13 +66,13 @@ export function DealBadges({ shoe, showVerdict = false }) {
   );
 }
 
-/** "💬 14 Reddit reviews · 83% positive · runs small" */
+/** "14 Reddit reviews · 83% positive · runs small" */
 export function ReviewStatsLine({ stats }) {
   if (!stats?.count) return null;
   const parts = [`${stats.count} Reddit review${stats.count > 1 ? "s" : ""}`];
   if (stats.positive_pct !== null && stats.positive_pct !== undefined) parts.push(`${stats.positive_pct}% positive`);
   if (stats.fit) parts.push(stats.fit);
-  return <p className="review-stats-line">💬 {parts.join(" · ")}</p>;
+  return <p className="review-stats-line">{parts.join(" · ")}</p>;
 }
 
 // Open overlays, innermost last: only the top one reacts to Escape/Tab.

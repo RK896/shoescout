@@ -19,6 +19,7 @@ NOW = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
 def mongo(monkeypatch):
     """A fresh in-memory database wired into db.get_db / get_collection."""
     database = mongomock.MongoClient()["shoe_scout"]
+    db.ensure_indexes(database)
     monkeypatch.setattr(db, "_db", database)
     monkeypatch.setattr(db, "_indexes_ensured", True)
     ttl_cache.clear()
@@ -46,3 +47,9 @@ def make_shoe(model, brand="Nike", price=100.0, retailer="Running Warehouse", **
                        "last_seen": NOW}],
         **extra,
     }
+
+
+@pytest.fixture(autouse=True)
+def email_features_on(monkeypatch):
+    """Existing alert/hunt tests exercise the feature; the off-switch has its own test."""
+    monkeypatch.setenv("EMAIL_FEATURES", "on")
