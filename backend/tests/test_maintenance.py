@@ -88,3 +88,17 @@ def test_enrich_reviews_fills_missing_fields_once(mongo):
     assert first["summary"] == "keep me" and first["pros"] == ["light"] and first["miles_reported"] == 400
     assert enrich_reviews.enrich(mongo, process) == 0
     assert calls == ["ran 400 miles"]
+
+
+def test_classify_existing_labels_category_and_genders(mongo):
+    mongo["shoes"].insert_many([
+        {"model": "HOKA Speedgoat 6", "aliases": ["Women's HOKA Speedgoat 6 Black"], "category": None,
+         "retailers": [{"link": "https://x/mens-speedgoat"}]},
+        {"model": "Brooks Ghost 17", "category": None, "genders": []},
+        {"model": "Nike Pegasus 41", "category": "road", "genders": ["Men"]},
+    ])
+    assert maintenance.classify_existing(mongo["shoes"]) == 2
+    speedgoat = mongo["shoes"].find_one({"model": "HOKA Speedgoat 6"})
+    assert speedgoat["category"] == "trail" and speedgoat["genders"] == ["Men", "Women"]
+    ghost = mongo["shoes"].find_one({"model": "Brooks Ghost 17"})
+    assert ghost["category"] == "road" and ghost["genders"] == []

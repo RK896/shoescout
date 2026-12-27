@@ -340,3 +340,22 @@ def backfill_colorways_from_backups(database) -> int:
             shoes.update_one({"_id": doc["_id"]}, {"$set": {"colorways": colorways}})
             done += 1
     return done
+
+
+def classify_existing(collection) -> int:
+    """Label shoes missing road/trail or gender, from their name and every alias seen."""
+    from classify import normalize_category, normalize_gender
+    operations = []
+    query = {"$or": [{"category": None}, {"genders": {"$exists": False}}, {"genders": {"$size": 0}}]}
+    for doc in collection.find(query, {"_id": 1, "model": 1, "aliases": 1, "category": 1, "genders": 1,
+                                       "gender": 1, "retailers.link": 1}):
+        names = [doc.get("model") or ""] + list(doc.get("aliases") or [])
+        links = [r.get("link") or "" for r in doc.get("retailers") or []]
+        updates = {}
+        if not doc.get("category"):
+            updates["category"] = normalize_category(*names, *links) or "road"
+        if not doc.get("genders"):
+            found = {g for g in (normalize_gender(text) for text in names + links + [doc.get("gender") or ""]) if g}
+            updates["genders"] = sorted(found)
+        operations.append(UpdateOne({"_id": doc["_id"]}, {"$set": updates}))
+    return _flush(collection, operations)

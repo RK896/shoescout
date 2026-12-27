@@ -39,6 +39,7 @@ def run_post_scrape(db):
     _step("Hidden non-shoes", maintenance.hide_non_shoes, collection)
     _step("Merged duplicate shoes", maintenance.merge_duplicate_shoes, db)
     _step("Colorways rebuilt from merge backups", maintenance.backfill_colorways_from_backups, db)
+    _step("Labeled road/trail and gender", maintenance.classify_existing, collection)
     _step("Stale retailer sweep", maintenance.sweep_stale_retailers, collection)
     _step("Embedded new shoes", backfill_missing_embeddings, db)
     _step("Derived price fields", maintenance.refresh_derived_fields, collection)
